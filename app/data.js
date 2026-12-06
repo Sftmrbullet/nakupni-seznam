@@ -67,6 +67,8 @@ class LocalBackend {
   save() { localStorage.setItem(LS_LOCAL, JSON.stringify(this.db)); this.listeners.forEach((f) => f()); }
   subscribe(f) { this.listeners.add(f); return () => this.listeners.delete(f); }
 
+  async getPlans() { return clone([...this.db.plans].reverse()); }
+  async getPlan(id) { return clone(this.db.plans.find((p) => p.id === id) || null); }
   async getActivePlan() { return clone(this.db.plans.find((p) => p.status === 'active') || null); }
   async getItems(planId) { return clone(this.db.items.filter((i) => i.plan_id === planId)); }
   async updateItem(id, patch) { Object.assign(this.db.items.find((i) => i.id === id) || {}, patch); this.save(); }
@@ -150,6 +152,14 @@ class SupabaseBackend {
     }
   }
 
+  async getPlans() {
+    return this.q(this.client.from('plans').select('id,title,status,shop_date,meals,est_total,est_savings,created_at')
+      .order('created_at', { ascending: false }).limit(30), 'plans');
+  }
+  async getPlan(id) {
+    const rows = await this.q(this.client.from('plans').select('*').eq('id', id), 'plan:' + id);
+    return rows[0] || null;
+  }
   async getActivePlan() {
     const rows = await this.q(this.client.from('plans').select('*').eq('status', 'active').order('created_at', { ascending: false }).limit(1), 'plan');
     return rows[0] || null;

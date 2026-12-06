@@ -156,6 +156,13 @@ async function loadData() {
       })());
     }
     if (r.name === 'jidla') jobs.push(backend.getRequests().then((x) => (state.requests = x)));
+    if (r.name === 'seznam' || r.name === 'nakup') jobs.push(backend.getPlans().then((x) => (state.plans = x)).catch(() => (state.plans = [])));
+    if (r.name === 'nakup' && r.arg) {
+      jobs.push((async () => {
+        state.hist = await backend.getPlan(r.arg);
+        state.histItems = state.hist ? await backend.getItems(r.arg) : [];
+      })());
+    }
     if (r.name === 'pridat') jobs.push(backend.getInbox().then((x) => (state.inbox = x)));
     await Promise.all(jobs);
     filterPantry();
@@ -176,7 +183,7 @@ function render() {
 
   const r = route();
   const views = { seznam: viewSeznam, jidla: viewJidla, recepty: viewRecepty, recept: viewRecept, upravit: viewUpravit,
-    pridat: viewPridat, doma: viewDoma, nastaveni: viewNastaveni };
+    pridat: viewPridat, doma: viewDoma, nastaveni: viewNastaveni, nakup: viewNakup };
   $view.innerHTML = (state.error ? `<div class="banner warn">Nepodařilo se načíst data: ${esc(state.error)}</div>` : '') +
     (views[r.name] || viewSeznam)(r.arg);
 
@@ -189,7 +196,7 @@ function render() {
 }
 
 function renderChrome(name) {
-  document.querySelectorAll('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === name || (['recept', 'upravit'].includes(name) && a.dataset.tab === 'recepty')));
+  document.querySelectorAll('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === name || (['recept', 'upravit'].includes(name) && a.dataset.tab === 'recepty') || (name === 'nakup' && a.dataset.tab === 'seznam')));
   const left = state.items.filter((i) => !i.checked).length;
   const sugg = state.recipes.filter((r) => r.status === 'suggested').length;
   setBadge('seznam', state.plan ? left : 0);
@@ -240,10 +247,12 @@ function viewSeznam() {
       <h2>Zatím žádný nákupní seznam</h2>
       <p>Zadej, na kolik jídel chcete nakoupit, a notebook seznam připraví.</p>
       <a class="btn primary" href="#/jidla">Chci nový seznam</a>
-    </div>`;
+    </div>${historyList()}`;
   }
   const items = state.items;
   const done = items.filter((i) => i.checked).length;
+  // celý nákup hotový (ne-odškrtnuté „zkontroluj doma“ nevadí) → úhledné shrnutí místo seznamu
+  if (items.length && items.every((i) => i.checked || i.check_home) && !ui.showDone) return viewHotovo(p, items);
   const stores = STORE_ORDER.filter((s) => items.some((i) => i.store === s));
   const extra = [...new Set(items.map((i) => i.store))].filter((s) => !STORE_ORDER.includes(s));
   const allStores = [...stores, ...extra];
@@ -304,7 +313,83 @@ function viewSeznam() {
     <input id="ai-qty" data-keep placeholder="množství" autocomplete="off" class="qty-in">
     <select id="ai-store">${storeOptions}</select>
     <button class="btn primary" type="submit" aria-label="Přidat">＋</button>
-  </form>`;
+  </form>
+  ${ui.showDone && done === items.length ? `<button class="btn ghost block" data-action="hide-done">‹ Zpět na shrnutí nákupu</button><div class="mt"></div>` : ''}
+  ${historyList(p.id)}`;
+}
+
+// --- hotový nákup + historie ------------------------------------------------
+const boughtAt = (items) => items.map((i) => i.checked_at).filter(Boolean).sort().pop();
+
+function mealLinks(meals) {
+  return (meals || []).map((m) => {
+    const ok = state.recipes.some((r) => r.id === m.recipe_id);
+    return `<div class="meal-row ${ok ? 'link' : ''}" ${ok ? `data-action="open-recipe" data-id="${m.recipe_id}"` : ''}>
+      <span class="meal-ico">${esc((CATEGORIES[m.category] || '🍽️').split(' ')[0])}</span>
+      <div class="item-main"><div class="item-name">${esc(m.title)}</div>
+        ${m.cuisine ? `<div class="small muted">${esc(CUISINES[m.cuisine] || m.cuisine)}</div>` : ''}</div>
+      ${ok ? '<span class="muted">›</span>' : ''}
+    </div>`;
+  }).join('');
+}
+
+function historyList(excludeId) {
+  const list = (state.plans || []).filter((p) => p.id !== excludeId && (p.meals || []).length);
+  if (!list.length) return '';
+  return `<div class="card"><h2>🧾 Předchozí nákupy</h2>${list.map((p) => `
+    <div class="member link" data-action="open-plan" data-id="${p.id}">
+      <div class="item-main"><div class="item-name">${esc(p.title)}</div>
+        <div class="small muted">${[(p.meals || []).map((m) => m.title.split(/[ ,]/).slice(0, 3).join(' ')).join(' · ')].join('')}</div></div>
+      <span class="muted small">${p.est_total ? kc(p.est_total) : ''} ›</span>
+    </div>`).join('')}</div>`;
+}
+
+function viewHotovo(p, items) {
+  const when = boughtAt(items);
+  const sum = items.filter((i) => i.checked).reduce((a, i) => a + (Number(i.price) || 0), 0);
+  return `
+  <div class="card done-card">
+    <div class="done-badge">✅</div>
+    <h1>Nakoupeno</h1>
+    <div class="muted">${esc(p.title)}${when ? ` · ${dateCz(when)}` : ''}</div>
+    <div class="stats center-stats">
+      <div><b>${items.filter((i) => i.checked).length}</b><span>položek</span></div>
+      ${sum ? `<div><b>${kc(sum)}</b><span>odhad</span></div>` : ''}
+      ${p.est_savings ? `<div><b class="green">${kc(p.est_savings)}</b><span>ušetřeno</span></div>` : ''}
+    </div>
+  </div>
+  <div class="card"><h2>🍽️ Co z toho uvaříte</h2>${mealLinks(p.meals) || '<div class="muted small">Bez jídel.</div>'}</div>
+  <div class="row gap">
+    <a class="btn primary" style="flex:1" href="#/jidla">＋ Nový nákup</a>
+    <button class="btn ghost" data-action="show-done">Zobrazit seznam</button>
+  </div>
+  <div class="mt"></div>
+  ${historyList(p.id)}`;
+}
+
+function viewNakup(id) {
+  const p = state.hist;
+  if (!p || p.id !== id) return `<div class="empty">Načítám…</div>`;
+  const items = state.histItems || [];
+  const stores = [...new Set(items.map((i) => i.store))].sort((a, b) => STORE_ORDER.indexOf(a) - STORE_ORDER.indexOf(b));
+  const when = boughtAt(items);
+  return `
+  <button class="back" data-action="back">‹ Zpět</button>
+  <div class="card">
+    <h1>${esc(p.title)}</h1>
+    <div class="muted small">${p.shop_date ? 'plánováno ' + dateCz(p.shop_date) : ''}${when ? ` · nakoupeno ${dateCz(when)}` : ''}</div>
+    <div class="stats">
+      ${p.est_total ? `<div><b>${kc(p.est_total)}</b><span>odhad</span></div>` : ''}
+      ${p.est_savings ? `<div><b class="green">${kc(p.est_savings)}</b><span>ušetřeno</span></div>` : ''}
+      <div><b>${items.length}</b><span>položek</span></div>
+    </div>
+  </div>
+  <div class="card"><h2>🍽️ Jídla</h2>${mealLinks(p.meals)}</div>
+  ${p.summary ? `<details class="card"><summary class="sum-toggle">Proč tahle jídla</summary><div class="summary mt">${esc(p.summary)}</div></details>` : ''}
+  <details class="card"><summary class="sum-toggle">🧾 Nakoupené položky (${items.length})</summary>
+    ${stores.map((s) => `<div class="aisle">${esc(STORES[s]?.label || s)}</div>` + items.filter((i) => i.store === s).map((i) =>
+      `<div class="hist-item"><span>${esc(i.name)}${i.qty_text ? ` <span class="qty">${esc(i.qty_text)}</span>` : ''}</span><span class="muted">${i.price ? kc(i.price) : ''}</span></div>`).join('')).join('')}
+  </details>`;
 }
 
 function shareText() {
@@ -958,6 +1043,9 @@ const actions = {
   },
   'req-check'(el) { ui.req[el.dataset.key] = !ui.req[el.dataset.key]; render(); },
   'open-recipe'(el) { go('recept/' + el.dataset.id); },
+  'open-plan'(el) { go('nakup/' + el.dataset.id); },
+  'show-done'() { ui.showDone = true; render(); },
+  'hide-done'() { ui.showDone = false; render(); window.scrollTo({ top: 0 }); },
   back() { history.length > 1 ? history.back() : go('seznam'); },
   'recipe-tab'(el) { ui.recipeTab = el.dataset.tab; render(); },
   'recipe-cat'(el) { ui.recipeCat = el.dataset.cat; render(); },
