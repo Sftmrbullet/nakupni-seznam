@@ -6,9 +6,7 @@
    (Když Windows napíše „Systém Windows ochránil počítač“, klikni na
    „Další informace“ → „Přesto spustit“.)
 3. Postupuj podle okna. Zeptá se na:
-   - anon klíč ze Supabase – najdeš ho na starém PC v souboru
-     C:\nakupni-seznam\agent\.env (řádek SUPABASE_KEY=…),
-     nebo na supabase.com → projekt nakupni-seznam → Project Settings → API,
+   - HESLO k balíčku (klíč k datům je v balíčku zašifrovaný),
    - přihlášení do Claude Code (otevře prohlížeč; pak napiš /exit),
    - zastavení hlídače na starém PC (zavřít jeho okno),
    - jestli má notebook na nabíječce neusínat.

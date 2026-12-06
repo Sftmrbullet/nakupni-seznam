@@ -57,7 +57,26 @@ try {
     Ok 'agent\.env už je'
   } else {
     $vedle = Join-Path $PSScriptRoot '.env'
-    if (Test-Path $vedle) {
+    $sifra = Join-Path $PSScriptRoot 'klic.enc'
+    if (Test-Path $sifra) {
+      # klíč v balíčku je zašifrovaný (AES-256, heslo → PBKDF2-SHA256)
+      $data = [Convert]::FromBase64String((Get-Content $sifra -Raw).Trim())
+      $salt = $data[0..15]; $iv = $data[16..31]; $ct = $data[32..($data.Length - 1)]
+      $text = $null
+      for ($pokus = 1; $pokus -le 3 -and -not $text; $pokus++) {
+        $heslo = Read-Host 'Heslo k balíčku'
+        try {
+          $kdf = New-Object Security.Cryptography.Rfc2898DeriveBytes($heslo, [byte[]]$salt, 200000, [Security.Cryptography.HashAlgorithmName]::SHA256)
+          $aes = [Security.Cryptography.Aes]::Create(); $aes.Key = $kdf.GetBytes(32); $aes.IV = [byte[]]$iv
+          $plain = $aes.CreateDecryptor().TransformFinalBlock([byte[]]$ct, 0, $ct.Length)
+          $t = [Text.Encoding]::UTF8.GetString($plain)
+          if ($t -match '(?m)^\s*SUPABASE_KEY\s*=') { $text = $t } else { throw 'x' }
+        } catch { Write-Host '  Špatné heslo, zkus to znovu.' -ForegroundColor Red }
+      }
+      if (-not $text) { throw 'Heslo se nepodařilo zadat správně.' }
+      [IO.File]::WriteAllText($envCil, $text)
+      Ok 'klíč rozšifrován a uložen do agent\.env'
+    } elseif (Test-Path $vedle) {
       Copy-Item $vedle $envCil
       Ok 'zkopírováno .env z balíčku'
     } else {
