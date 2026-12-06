@@ -1,0 +1,302 @@
+[
+  {
+    "title": "Červená čočka dhal s batáty a špenátem",
+    "category": "lusteniny", "cuisine": "asijska", "servings": 6, "time_min": 40,
+    "fiber": "vysoka", "plant_count": 11,
+    "kid_notes": "Bez chilli, kari jen jemné. Pro roční dítě rozmačkat, sůl až na talíři dospělých.",
+    "ingredients": [
+      {"name": "červená čočka", "amount": 500, "unit": "g", "aisle": "trvanlive"},
+      {"name": "batáty", "amount": 700, "unit": "g", "aisle": "zelenina"},
+      {"name": "baby špenát", "amount": 200, "unit": "g", "aisle": "zelenina", "note": "nebo mražený listový 450 g"},
+      {"name": "cibule", "amount": 2, "unit": "ks", "aisle": "zelenina"},
+      {"name": "česnek", "amount": 4, "unit": "stroužky", "aisle": "zelenina"},
+      {"name": "zázvor", "amount": 30, "unit": "g", "aisle": "zelenina"},
+      {"name": "kokosové mléko", "amount": 400, "unit": "ml", "aisle": "trvanlive"},
+      {"name": "drcená rajčata", "amount": 400, "unit": "g", "aisle": "trvanlive"},
+      {"name": "rýže natural (basmati)", "amount": 450, "unit": "g", "aisle": "trvanlive"},
+      {"name": "limetka", "amount": 1, "unit": "ks", "aisle": "ovoce"},
+      {"name": "koriandr čerstvý", "amount": 1, "unit": "svazek", "aisle": "zelenina", "note": "volitelně"},
+      {"name": "jemné kari", "amount": 2, "unit": "lžíce", "aisle": "koreni", "staple": true},
+      {"name": "kurkuma, kmín", "amount": 1, "unit": "lžička", "aisle": "koreni", "staple": true},
+      {"name": "olej", "amount": 2, "unit": "lžíce", "aisle": "trvanlive", "staple": true}
+    ],
+    "steps": "1. Rýži natural dej vařit (cca 35 min).\n2. Na oleji osmahni cibuli, česnek, zázvor a koření.\n3. Přidej batáty na kostky, propláchnutou čočku, rajčata, kokosové mléko a 800 ml vody.\n4. Vař 20–25 min do měkka, občas zamíchej.\n5. Vmíchej špenát, dochuť solí a limetkou.\n6. Podávej s rýží a koriandrem.",
+    "tags": ["vegan", "jedno-hrnec", "mrazitelne"],
+    "source_type": "seed"
+  },
+  {
+    "title": "Čočka na kyselo s vejcem a okurkou",
+    "category": "lusteniny", "cuisine": "ceska", "servings": 6, "time_min": 45,
+    "fiber": "vysoka", "plant_count": 6,
+    "kid_notes": "Dětem méně octa (dochutit až na talíři). Vejce pro roční natvrdo.",
+    "ingredients": [
+      {"name": "hnědá čočka", "amount": 600, "unit": "g", "aisle": "trvanlive"},
+      {"name": "cibule", "amount": 2, "unit": "ks", "aisle": "zelenina"},
+      {"name": "mrkev", "amount": 2, "unit": "ks", "aisle": "zelenina"},
+      {"name": "vejce", "amount": 10, "unit": "ks", "aisle": "mlecne"},
+      {"name": "kyselé okurky", "amount": 1, "unit": "sklenice", "aisle": "trvanlive"},
+      {"name": "celozrnný chléb", "amount": 1, "unit": "bochník", "aisle": "pecivo"},
+      {"name": "hladká mouka", "amount": 2, "unit": "lžíce", "aisle": "trvanlive", "staple": true},
+      {"name": "máslo", "amount": 40, "unit": "g", "aisle": "mlecne", "staple": true},
+      {"name": "bobkový list, nové koření", "amount": 1, "unit": "x", "aisle": "koreni", "staple": true},
+      {"name": "ocet, cukr", "amount": 1, "unit": "x", "aisle": "trvanlive", "staple": true}
+    ],
+    "steps": "1. Čočku přes noc namoč (nebo použij rychlovarnou), uvař s bobkovým listem a novým kořením do měkka (30 min).\n2. Na másle zpěň cibuli a nastrouhanou mrkev, zaprášíš moukou a krátce osmahni.\n3. Vmíchej do čočky, povař 5 min, dochuť solí, octem a špetkou cukru.\n4. Podávej s volským okem nebo vejcem natvrdo, okurkou a chlebem.",
+    "tags": ["vegetarian", "levne"],
+    "source_type": "seed"
+  },
+  {
+    "title": "Celozrnné špagety boloňské s čočkou a zeleninou",
+    "category": "testoviny", "cuisine": "italska", "servings": 6, "time_min": 50,
+    "fiber": "vysoka", "plant_count": 8,
+    "kid_notes": "Omáčka je jemná, zelenina se v ní ztratí. Pro roční dítě kratší těstoviny.",
+    "ingredients": [
+      {"name": "celozrnné špagety", "amount": 750, "unit": "g", "aisle": "trvanlive"},
+      {"name": "mleté hovězí", "amount": 400, "unit": "g", "aisle": "maso"},
+      {"name": "červená čočka", "amount": 200, "unit": "g", "aisle": "trvanlive"},
+      {"name": "mrkev", "amount": 2, "unit": "ks", "aisle": "zelenina"},
+      {"name": "řapíkatý celer", "amount": 2, "unit": "řapíky", "aisle": "zelenina"},
+      {"name": "cuketa", "amount": 1, "unit": "ks", "aisle": "zelenina"},
+      {"name": "cibule", "amount": 2, "unit": "ks", "aisle": "zelenina"},
+      {"name": "česnek", "amount": 3, "unit": "stroužky", "aisle": "zelenina"},
+      {"name": "passata / drcená rajčata", "amount": 1400, "unit": "g", "aisle": "trvanlive"},
+      {"name": "parmazán / grana padano", "amount": 100, "unit": "g", "aisle": "mlecne"},
+      {"name": "oregano, bazalka", "amount": 1, "unit": "x", "aisle": "koreni", "staple": true},
+      {"name": "olivový olej", "amount": 3, "unit": "lžíce", "aisle": "trvanlive", "staple": true}
+    ],
+    "steps": "1. Na oleji osmahni nadrobno nakrájenou cibuli, mrkev, celer a cuketu (10 min).\n2. Přidej česnek a maso, opeč dohněda.\n3. Vsyp čočku, zalij rajčaty a 300 ml vody, přidej bylinky.\n4. Duš pod pokličkou 30 min, dochuť.\n5. Uvař špagety, podávej s parmazánem.",
+    "tags": ["mrazitelne", "oblibene-deti"],
+    "source_type": "seed"
+  },
+  {
+    "title": "Pasta e ceci – těstoviny s cizrnou a rozmarýnem",
+    "category": "testoviny", "cuisine": "italska", "servings": 6, "time_min": 30,
+    "fiber": "vysoka", "plant_count": 7,
+    "kid_notes": "Bez chilli; dětem posypat parmazánem.",
+    "ingredients": [
+      {"name": "celozrnné těstoviny ditalini / kolínka", "amount": 500, "unit": "g", "aisle": "trvanlive"},
+      {"name": "cizrna konzerva", "amount": 3, "unit": "ks (400 g)", "aisle": "trvanlive"},
+      {"name": "cibule", "amount": 1, "unit": "ks", "aisle": "zelenina"},
+      {"name": "mrkev", "amount": 2, "unit": "ks", "aisle": "zelenina"},
+      {"name": "česnek", "amount": 3, "unit": "stroužky", "aisle": "zelenina"},
+      {"name": "rajčatový protlak", "amount": 2, "unit": "lžíce", "aisle": "trvanlive"},
+      {"name": "kapusta nebo špenát", "amount": 300, "unit": "g", "aisle": "zelenina"},
+      {"name": "parmazán", "amount": 80, "unit": "g", "aisle": "mlecne"},
+      {"name": "rozmarýn", "amount": 1, "unit": "snítka", "aisle": "koreni", "staple": true},
+      {"name": "zeleninový vývar", "amount": 1.5, "unit": "l", "aisle": "trvanlive", "staple": true},
+      {"name": "olivový olej", "amount": 3, "unit": "lžíce", "aisle": "trvanlive", "staple": true}
+    ],
+    "steps": "1. Na oleji osmahni cibuli, mrkev, česnek a rozmarýn.\n2. Přidej protlak a cizrnu, třetinu cizrny rozmačkej.\n3. Zalij vývarem, přidej těstoviny a vař dle obalu (hustá polévka/omáčka).\n4. Na konci vmíchej kapustu/špenát, dochuť, podávej s parmazánem a olejem.",
+    "tags": ["vegetarian", "rychle"],
+    "source_type": "seed"
+  },
+  {
+    "title": "Pečený losos s bramborami, fazolkami a koprovým jogurtem",
+    "category": "ryba", "cuisine": "francouzska", "servings": 6, "time_min": 40,
+    "fiber": "stredni", "plant_count": 5,
+    "kid_notes": "Rybu pečlivě zkontrolovat na kosti. Omega-3.",
+    "ingredients": [
+      {"name": "lososový filet (i mražený)", "amount": 800, "unit": "g", "aisle": "ryby"},
+      {"name": "brambory", "amount": 1.5, "unit": "kg", "aisle": "zelenina"},
+      {"name": "zelené fazolky (i mražené)", "amount": 600, "unit": "g", "aisle": "mrazene"},
+      {"name": "bílý jogurt", "amount": 400, "unit": "g", "aisle": "mlecne"},
+      {"name": "kopr", "amount": 1, "unit": "svazek", "aisle": "zelenina"},
+      {"name": "citron", "amount": 1, "unit": "ks", "aisle": "ovoce"},
+      {"name": "olivový olej", "amount": 3, "unit": "lžíce", "aisle": "trvanlive", "staple": true}
+    ],
+    "steps": "1. Brambory (ve slupce) nakrájej na měsíčky, promíchej s olejem a solí, peč 20 min na 200 °C.\n2. Přidej na plech lososa a fazolky, pokapej olejem a citronem, peč dalších 12–15 min.\n3. Jogurt smíchej s koprem, citronovou kůrou a solí.\n4. Podávej vše s jogurtem.",
+    "tags": ["omega3", "jeden-plech"],
+    "source_type": "seed"
+  },
+  {
+    "title": "Rybí karbanátky z tresky s bramborovou kaší a mrkvovým salátem",
+    "category": "ryba", "cuisine": "ceska", "servings": 6, "time_min": 45,
+    "fiber": "stredni", "plant_count": 5,
+    "kid_notes": "Děti je jedí jako 'řízečky'. Skvělá cesta, jak dostat rybu do dětí.",
+    "ingredients": [
+      {"name": "treska / aljašská treska filé mražené", "amount": 800, "unit": "g", "aisle": "mrazene"},
+      {"name": "ovesné vločky jemné", "amount": 100, "unit": "g", "aisle": "trvanlive"},
+      {"name": "vejce", "amount": 2, "unit": "ks", "aisle": "mlecne"},
+      {"name": "brambory", "amount": 1.5, "unit": "kg", "aisle": "zelenina"},
+      {"name": "mrkev", "amount": 800, "unit": "g", "aisle": "zelenina"},
+      {"name": "jablko", "amount": 2, "unit": "ks", "aisle": "ovoce"},
+      {"name": "citron", "amount": 1, "unit": "ks", "aisle": "ovoce"},
+      {"name": "petrželka", "amount": 1, "unit": "svazek", "aisle": "zelenina"},
+      {"name": "mléko", "amount": 200, "unit": "ml", "aisle": "mlecne", "staple": true},
+      {"name": "máslo", "amount": 40, "unit": "g", "aisle": "mlecne", "staple": true}
+    ],
+    "steps": "1. Rozmraženou rybu nasekej nožem nadrobno, smíchej s vejci, vločkami, petrželkou, citronovou kůrou a solí.\n2. Vytvaruj karbanátky a opeč na oleji (nebo peč 20 min na 200 °C).\n3. Brambory uvař a rozšťouchej s máslem a mlékem.\n4. Mrkev a jablko nastrouhej, zakápni citronem.",
+    "tags": ["omega3", "oblibene-deti"],
+    "source_type": "seed"
+  },
+  {
+    "title": "Kuřecí stehna s ratatouille a celozrnným bulgurem",
+    "category": "drubez", "cuisine": "francouzska", "servings": 6, "time_min": 60,
+    "fiber": "vysoka", "plant_count": 8,
+    "kid_notes": "Maso dětem obrat z kosti.",
+    "ingredients": [
+      {"name": "kuřecí stehna", "amount": 1.6, "unit": "kg", "aisle": "maso"},
+      {"name": "lilek", "amount": 1, "unit": "ks", "aisle": "zelenina"},
+      {"name": "cuketa", "amount": 2, "unit": "ks", "aisle": "zelenina"},
+      {"name": "paprika", "amount": 2, "unit": "ks", "aisle": "zelenina"},
+      {"name": "rajčata", "amount": 500, "unit": "g", "aisle": "zelenina"},
+      {"name": "cibule červená", "amount": 2, "unit": "ks", "aisle": "zelenina"},
+      {"name": "česnek", "amount": 4, "unit": "stroužky", "aisle": "zelenina"},
+      {"name": "bulgur", "amount": 450, "unit": "g", "aisle": "trvanlive"},
+      {"name": "provensálské bylinky", "amount": 1, "unit": "lžíce", "aisle": "koreni", "staple": true},
+      {"name": "olivový olej", "amount": 4, "unit": "lžíce", "aisle": "trvanlive", "staple": true}
+    ],
+    "steps": "1. Zeleninu nakrájej na kostky, dej do pekáče s olejem, česnekem, bylinkami a solí.\n2. Navrch polož osolená stehna kůží nahoru.\n3. Peč 50 min na 200 °C.\n4. Bulgur zalij dvojnásobkem osoleného vývaru/vody, vař 10 min a nech dojít.",
+    "tags": ["jeden-pekac"],
+    "source_type": "seed"
+  },
+  {
+    "title": "Kuřecí kari s cizrnou a květákem",
+    "category": "drubez", "cuisine": "asijska", "servings": 6, "time_min": 40,
+    "fiber": "vysoka", "plant_count": 8,
+    "kid_notes": "Jemné kari, pálivé přidat dospělým na talíř.",
+    "ingredients": [
+      {"name": "kuřecí prsa nebo stehenní řízky", "amount": 800, "unit": "g", "aisle": "maso"},
+      {"name": "cizrna konzerva", "amount": 2, "unit": "ks (400 g)", "aisle": "trvanlive"},
+      {"name": "květák", "amount": 1, "unit": "ks", "aisle": "zelenina"},
+      {"name": "cibule", "amount": 2, "unit": "ks", "aisle": "zelenina"},
+      {"name": "česnek", "amount": 3, "unit": "stroužky", "aisle": "zelenina"},
+      {"name": "zázvor", "amount": 30, "unit": "g", "aisle": "zelenina"},
+      {"name": "kokosové mléko", "amount": 400, "unit": "ml", "aisle": "trvanlive"},
+      {"name": "drcená rajčata", "amount": 400, "unit": "g", "aisle": "trvanlive"},
+      {"name": "hrášek mražený", "amount": 300, "unit": "g", "aisle": "mrazene"},
+      {"name": "rýže natural", "amount": 450, "unit": "g", "aisle": "trvanlive"},
+      {"name": "jemné kari, garam masala", "amount": 2, "unit": "lžíce", "aisle": "koreni", "staple": true}
+    ],
+    "steps": "1. Rýži dej vařit.\n2. Na oleji osmahni cibuli, česnek, zázvor a koření, přidej maso na kousky a opeč.\n3. Přidej květák na růžičky, cizrnu, rajčata a kokosové mléko, duš 15 min.\n4. Přidej hrášek, povař 3 min, dochuť.",
+    "tags": ["mrazitelne"],
+    "source_type": "seed"
+  },
+  {
+    "title": "Smažená rýže s vejcem, zeleninou a edamame",
+    "category": "vegetarianske", "cuisine": "asijska", "servings": 6, "time_min": 25,
+    "fiber": "stredni", "plant_count": 7,
+    "kid_notes": "Méně sójové omáčky do dětské porce (sůl).",
+    "ingredients": [
+      {"name": "rýže natural (ideálně uvařená den předem)", "amount": 500, "unit": "g", "aisle": "trvanlive"},
+      {"name": "vejce", "amount": 8, "unit": "ks", "aisle": "mlecne"},
+      {"name": "edamame mražené", "amount": 400, "unit": "g", "aisle": "mrazene"},
+      {"name": "mrkev", "amount": 3, "unit": "ks", "aisle": "zelenina"},
+      {"name": "jarní cibulka", "amount": 2, "unit": "svazky", "aisle": "zelenina"},
+      {"name": "pak choi nebo čínské zelí", "amount": 400, "unit": "g", "aisle": "zelenina"},
+      {"name": "kukuřice mražená/konzerva", "amount": 300, "unit": "g", "aisle": "mrazene"},
+      {"name": "sójová omáčka (méně slaná)", "amount": 4, "unit": "lžíce", "aisle": "trvanlive", "staple": true},
+      {"name": "sezamový olej", "amount": 1, "unit": "lžíce", "aisle": "trvanlive", "staple": true}
+    ],
+    "steps": "1. Uvař rýži (nejlépe den předem a vychladit).\n2. Ve velké pánvi/woku na oleji orestuj mrkev, kukuřici a edamame.\n3. Přidej rýži, restuj do křupava.\n4. Odsuň na stranu, usmaž míchaná vejce, promíchej.\n5. Přidej pak choi a cibulku, dochuť sójovou omáčkou a sezamovým olejem.",
+    "tags": ["vegetarian", "rychle", "zbytky-ryze"],
+    "source_type": "seed"
+  },
+  {
+    "title": "Krupoto – kroupové rizoto s houbami a hráškem",
+    "category": "obiloviny", "cuisine": "ceska", "servings": 6, "time_min": 50,
+    "fiber": "vysoka", "plant_count": 6,
+    "kid_notes": "Houby dětem nakrájet nadrobno.",
+    "ingredients": [
+      {"name": "kroupy (ječné)", "amount": 500, "unit": "g", "aisle": "trvanlive"},
+      {"name": "žampiony", "amount": 500, "unit": "g", "aisle": "zelenina"},
+      {"name": "sušené houby", "amount": 20, "unit": "g", "aisle": "trvanlive", "note": "volitelně"},
+      {"name": "cibule", "amount": 2, "unit": "ks", "aisle": "zelenina"},
+      {"name": "mrkev", "amount": 2, "unit": "ks", "aisle": "zelenina"},
+      {"name": "hrášek mražený", "amount": 400, "unit": "g", "aisle": "mrazene"},
+      {"name": "eidam / parmazán", "amount": 150, "unit": "g", "aisle": "mlecne"},
+      {"name": "petrželka", "amount": 1, "unit": "svazek", "aisle": "zelenina"},
+      {"name": "zeleninový vývar", "amount": 1.6, "unit": "l", "aisle": "trvanlive", "staple": true},
+      {"name": "máslo", "amount": 40, "unit": "g", "aisle": "mlecne", "staple": true},
+      {"name": "majoránka, kmín", "amount": 1, "unit": "x", "aisle": "koreni", "staple": true}
+    ],
+    "steps": "1. Kroupy propláchni (ideálně namoč na pár hodin).\n2. Na másle osmahni cibuli a mrkev, přidej žampiony a orestuj.\n3. Přidej kroupy, postupně podlévej horkým vývarem a vař 35–40 min za občasného míchání.\n4. Vmíchej hrášek, majoránku a sýr, posyp petrželkou.",
+    "tags": ["vegetarian", "levne"],
+    "source_type": "seed"
+  },
+  {
+    "title": "Minestrone s bílými fazolemi a pestem",
+    "category": "polevka", "cuisine": "italska", "servings": 6, "time_min": 45,
+    "fiber": "vysoka", "plant_count": 10,
+    "kid_notes": "Pesto dětem bez česneku nebo jen málo. Podávat s chlebem.",
+    "ingredients": [
+      {"name": "bílé fazole konzerva", "amount": 2, "unit": "ks (400 g)", "aisle": "trvanlive"},
+      {"name": "malé těstoviny celozrnné", "amount": 200, "unit": "g", "aisle": "trvanlive"},
+      {"name": "mrkev", "amount": 2, "unit": "ks", "aisle": "zelenina"},
+      {"name": "řapíkatý celer", "amount": 2, "unit": "řapíky", "aisle": "zelenina"},
+      {"name": "cuketa", "amount": 1, "unit": "ks", "aisle": "zelenina"},
+      {"name": "brambory", "amount": 400, "unit": "g", "aisle": "zelenina"},
+      {"name": "kapusta / zelí", "amount": 300, "unit": "g", "aisle": "zelenina"},
+      {"name": "cibule", "amount": 1, "unit": "ks", "aisle": "zelenina"},
+      {"name": "drcená rajčata", "amount": 400, "unit": "g", "aisle": "trvanlive"},
+      {"name": "pesto bazalkové", "amount": 1, "unit": "sklenice", "aisle": "trvanlive"},
+      {"name": "parmazán", "amount": 80, "unit": "g", "aisle": "mlecne"},
+      {"name": "kváskový chléb", "amount": 1, "unit": "bochník", "aisle": "pecivo"},
+      {"name": "zeleninový vývar", "amount": 2, "unit": "l", "aisle": "trvanlive", "staple": true}
+    ],
+    "steps": "1. Na oleji osmahni cibuli, mrkev a celer.\n2. Přidej brambory, cuketu, rajčata a vývar, vař 15 min.\n3. Přidej fazole, kapustu a těstoviny, vař do měkka.\n4. Podávej se lžičkou pesta, parmazánem a chlebem.",
+    "tags": ["vegetarian", "mrazitelne"],
+    "source_type": "seed"
+  },
+  {
+    "title": "Pórkový quiche s celozrnným těstem a zeleným salátem",
+    "category": "vegetarianske", "cuisine": "francouzska", "servings": 6, "time_min": 70,
+    "fiber": "stredni", "plant_count": 6,
+    "kid_notes": "Děti jedí rády studený i druhý den.",
+    "ingredients": [
+      {"name": "celozrnná mouka", "amount": 250, "unit": "g", "aisle": "trvanlive"},
+      {"name": "máslo", "amount": 125, "unit": "g", "aisle": "mlecne"},
+      {"name": "pórek", "amount": 3, "unit": "ks", "aisle": "zelenina"},
+      {"name": "vejce", "amount": 5, "unit": "ks", "aisle": "mlecne"},
+      {"name": "smetana na vaření / zakysaná", "amount": 250, "unit": "ml", "aisle": "mlecne"},
+      {"name": "ementál / gruyère", "amount": 150, "unit": "g", "aisle": "mlecne"},
+      {"name": "šunka (volitelně)", "amount": 150, "unit": "g", "aisle": "maso"},
+      {"name": "listový salát + rajčata", "amount": 1, "unit": "x", "aisle": "zelenina"},
+      {"name": "dýňová / slunečnicová semínka", "amount": 50, "unit": "g", "aisle": "trvanlive"},
+      {"name": "muškátový oříšek", "amount": 1, "unit": "špetka", "aisle": "koreni", "staple": true}
+    ],
+    "steps": "1. Mouku, studené máslo, špetku soli a 4 lžíce studené vody zpracuj na těsto, vylož formu, 20 min chlaď.\n2. Pórek nakrájej a zpěň na másle.\n3. Vejce rozšlehej se smetanou, sýrem, muškátem, solí.\n4. Na těsto dej pórek (a šunku), zalij vaječnou směsí.\n5. Peč 35–40 min na 180 °C. Podávej se salátem se semínky.",
+    "tags": ["vegetarian"],
+    "source_type": "seed"
+  },
+  {
+    "title": "Italské masové kuličky v rajčatech s celozrnným kuskusem a brokolicí",
+    "category": "maso", "cuisine": "italska", "servings": 6, "time_min": 45,
+    "fiber": "stredni", "plant_count": 5,
+    "kid_notes": "Kuličky dělat menší, roční dítě rozmačkat.",
+    "ingredients": [
+      {"name": "mleté maso mix vepř/hovězí", "amount": 700, "unit": "g", "aisle": "maso"},
+      {"name": "ovesné vločky", "amount": 60, "unit": "g", "aisle": "trvanlive"},
+      {"name": "vejce", "amount": 1, "unit": "ks", "aisle": "mlecne"},
+      {"name": "cibule", "amount": 1, "unit": "ks", "aisle": "zelenina"},
+      {"name": "česnek", "amount": 3, "unit": "stroužky", "aisle": "zelenina"},
+      {"name": "passata", "amount": 1000, "unit": "g", "aisle": "trvanlive"},
+      {"name": "celozrnný kuskus", "amount": 450, "unit": "g", "aisle": "trvanlive"},
+      {"name": "brokolice", "amount": 2, "unit": "ks", "aisle": "zelenina"},
+      {"name": "mozzarella", "amount": 125, "unit": "g", "aisle": "mlecne"},
+      {"name": "bazalka, oregano", "amount": 1, "unit": "x", "aisle": "koreni", "staple": true}
+    ],
+    "steps": "1. Maso smíchej s vločkami, vejcem, polovinou cibule, česnekem a solí, vytvaruj kuličky.\n2. Opeč je dozlatova, přidej zbytek cibule a passatu, duš 20 min.\n3. Na konci natrhej mozzarellu.\n4. Kuskus zalij horkou osolenou vodou, brokolici uvař v páře.",
+    "tags": ["oblibene-deti", "mrazitelne"],
+    "source_type": "seed"
+  },
+  {
+    "title": "Hrachová polévka s uzeným a krutony",
+    "category": "polevka", "cuisine": "ceska", "servings": 6, "time_min": 60,
+    "fiber": "vysoka", "plant_count": 5,
+    "kid_notes": "Uzené dětem jen trochu (sůl). Lze i bez masa.",
+    "ingredients": [
+      {"name": "žlutý půlený hrách", "amount": 500, "unit": "g", "aisle": "trvanlive"},
+      {"name": "uzené maso / uzená žebra", "amount": 300, "unit": "g", "aisle": "maso", "note": "volitelně"},
+      {"name": "mrkev", "amount": 2, "unit": "ks", "aisle": "zelenina"},
+      {"name": "petržel kořen", "amount": 1, "unit": "ks", "aisle": "zelenina"},
+      {"name": "brambory", "amount": 400, "unit": "g", "aisle": "zelenina"},
+      {"name": "cibule", "amount": 2, "unit": "ks", "aisle": "zelenina"},
+      {"name": "celozrnný chléb na krutony", "amount": 0.5, "unit": "bochník", "aisle": "pecivo"},
+      {"name": "majoránka, česnek", "amount": 1, "unit": "x", "aisle": "koreni", "staple": true}
+    ],
+    "steps": "1. Hrách přes noc namoč, slij.\n2. Vař s uzeným v 2,5 l vody 40 min.\n3. Přidej kořenovou zeleninu a brambory na kostky, vař do měkka.\n4. Část rozmixuj, přidej osmaženou cibulku, majoránku a česnek.\n5. Podávej s krutony.",
+    "tags": ["levne"],
+    "source_type": "seed"
+  }
+]

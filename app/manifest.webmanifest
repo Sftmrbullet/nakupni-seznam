@@ -1,0 +1,21 @@
+{
+  "name": "Nákupní seznam",
+  "short_name": "Nákup",
+  "description": "Rodinný nákupní seznam podle akcí v letácích a zdravých receptů",
+  "lang": "cs",
+  "start_url": "./#/seznam",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f5f1",
+  "theme_color": "#1f7a4d",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "share_target": {
+    "action": "./",
+    "method": "GET",
+    "params": { "title": "title", "text": "text", "url": "url" }
+  }
+}

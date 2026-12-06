@@ -1,0 +1,53 @@
+{
+  "domacnost": {
+    "dospeli": 2,
+    "deti_vek": [1, 4, 6],
+    "porci_na_jidlo": 6,
+    "poznamka": "Porce počítat jako 6 dospělých porcí na jídlo."
+  },
+  "chute": {
+    "kuchyne": ["ceska", "francouzska", "italska", "asijska"],
+    "maso": "ano, ale bezmasá jídla vítána",
+    "ryba": "alespoň 1× v každém seznamu (omega-3)",
+    "vlaknina": "co nejvyšší – mikrobiom, cíl 30 různých rostlin týdně",
+    "palive": "ne, pálivé jen dospělým na talíř",
+    "alergie": []
+  },
+  "rozpocet": {
+    "bezny_nakup_kc": 4000,
+    "poznamka": "Pevný rozpočet není – priorita je výhodnost a chuť."
+  },
+  "obchody": {
+    "kaufland": { "aktivni": true, "hlavni": true },
+    "lidl":     { "aktivni": true, "hlavni": true },
+    "billa":    { "aktivni": true, "hlavni": false },
+    "norma":    { "aktivni": true, "hlavni": false },
+    "albert":   { "aktivni": false, "hlavni": false, "poznamka": "brzy – přepni na true, až bude v dosahu" }
+  },
+  "mesto": null,
+  "instagram_zdroje": [
+    "gigigoesvegan",
+    "cinadoma",
+    "simpl.home.edit",
+    "hanka_rainbow_fairy",
+    "fabry.sara",
+    "diminikahi",
+    "lzickacukru",
+    "thefittnesschef_",
+    "anna.marie.minus60kg"
+  ],
+  "web_zdroje_letaku": [
+    "https://www.kupi.cz/",
+    "https://www.kupi.cz/letaky",
+    "https://www.lidl.cz/c/letaky/s10017390",
+    "https://www.kaufland.cz/letak.html",
+    "https://www.billa.cz/akcni-letaky",
+    "https://www.norma-online.cz/cs/nabidka/",
+    "https://www.albert.cz/letaky-a-katalogy"
+  ],
+  "trzni_reference": [
+    "https://www.rohlik.cz/",
+    "https://www.kosik.cz/",
+    "https://www.kupi.cz/ (historie cen produktu)"
+  ]
+}
