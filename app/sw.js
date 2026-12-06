@@ -1,5 +1,5 @@
 // Service worker: appka funguje i bez signálu v obchodě.
-const VERSION = 'ns-v1';
+const VERSION = 'ns-v2';
 const SHELL = ['./', './index.html', './styles.css', './app.js', './data.js', './vendor/supabase.js',
   './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', '../data/recipes-seed.json'];
 

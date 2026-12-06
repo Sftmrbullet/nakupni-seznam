@@ -31,8 +31,21 @@ Pokud počet jídel neznáš a není žádný požadavek z appky → **zeptej se
 node agent/db.mjs status
 node agent/db.mjs requests
 ```
-Požadavek z appky má `meals` (počet jídel), `shop_date` (kdy jedou nakupovat) a `note` (přání, např. „chuť na rizoto“).
+Požadavek z appky má `meals` (počet jídel), `shop_date` (kdy jedou nakupovat), `note` (přání, např. „chuť na rizoto“) a od v2 i:
+- `mode` – `normal` (šetřit, ale nejlepší poměr cena/kvalita/živiny/pestrost) nebo `economy` (co nejlevněji – viz krok 5),
+- `breakfast` – přidat **snídaně a svačiny** (viz krok 6),
+- `stock_up` – nabídnout **výhodné zásoby** trvanlivých věcí a drogerie (viz krok 6),
+- `stores` – obchody, kde tentokrát chtějí nakoupit (jen tam!). Když je `null`, ber `stores` z nastavení.
+
 Ihned ho označ: `node agent/db.mjs request-status <id> processing`.
+
+Dále vždy načti:
+```
+node agent/db.mjs settings     # obchody, spotřebiče (myčka, pračka…), allow_added_sugar, výchozí režim
+node agent/db.mjs pantry       # co mají doma (množství, kdy koupeno, datum spotřeby)
+```
+Zásoby zadávají hlasem v appce → názvy bývají ve 2. pádu („brambor“, „vajec“) nebo nepřesné. Pročisti je:
+`pantry-set <id> name="brambory" product_key="brambory"` (stejné klíče jako v historii cen).
 
 ## 2. Zpracuj schránku receptů
 
@@ -71,11 +84,37 @@ Když to nejde přečíst: `inbox-status <id> error - "Důvod česky"` (uživate
 - `aisle`: zelenina | ovoce | maso | ryby | mlecne | pecivo | trvanlive | mrazene | koreni | ostatni
 - `staple: true` = základní věc, kterou mají většinou doma (olej, sůl, koření, mouka, cukr, vývar, máslo v malém množství)
 - `category` = HLAVNÍ charakter jídla (čočkové kari s kuřetem = `drubez`, pokud je kuře hlavní; jinak `lusteniny`).
+- `nutrition` = výživové hodnoty **na 100 g hotového jídla** (viz 2b) – vyplň u každého nového receptu.
+
+### 2b. Výživové hodnoty
+`node agent/db.mjs nutrition-todo` = recepty bez hodnot (nové, nebo upravené v appce – úprava surovin hodnoty smaže).
+Spočítej z tabulkových hodnot surovin (syrové váhy → hotové jídlo: počítej s úbytkem/přírůstkem vody při vaření,
+např. rýže/těstoviny ×2,5–3, maso −25 %). Ulož hromadně `node agent/db.mjs recipes-update agent/tmp/nutri.json`:
+```json
+[{"id":"uuid","nutrition":{
+  "per":"100 g",
+  "main":{"label":"kari s kuřetem a cizrnou","kcal":135,"protein":10.2,"carbs":8.1,"sugar":2.3,"fat":6.8,"fiber":3.1,"salt":0.6,"portion_g":350},
+  "side":{"label":"rýže natural","kcal":125,"protein":2.7,"carbs":26,"sugar":0.3,"fat":0.9,"fiber":1.6,"salt":0.0,"portion_g":180}
+}}]
+```
+- **`side` jen když se příloha na talíři nemíchá s jídlem** (rýže, brambory, knedlík, pečivo zvlášť). Jednohrncová jídla,
+  rizota, těstoviny s omáčkou smíchané, polévky = jen `main`, `side: null`.
+- `portion_g` = dospělá porce (hotové jídlo); `salt` v gramech soli.
+- Při každém běhu doplň aspoň recepty, které jdou do plánu; zbytek postupně (max. ~10 na běh, ať to netrvá věčně).
 
 ## 3. Letáky a ověření slev
 
-Projdi aktuální akce **aktivních obchodů** z `data/config.json` (Kaufland, Lidl, Billa, Norma, Albert až bude aktivní).
-Nejlepší zdroj je **kupi.cz** (strukturované akce všech řetězců + historie cen produktu); oficiální letáky jako kontrola.
+Projdi aktuální akce obchodů z **požadavku (`stores`)**, jinak z nastavení appky (`settings.stores`).
+Nikdy nespoléhej na jediný zdroj – při ostrém nákupu měly některé věci v obchodě jinou cenu. Zdroje (viz `data/config.json` → `zdroje_akci`):
+1. **kupi.cz** – strukturované akce všech řetězců + historie ceny produktu (ukazuje Prahu).
+2. **akcniceny.cz** – druhý agregátor; slouží ke křížové kontrole ceny a platnosti.
+3. **Oficiální web / leták řetězce** – rozhoduje, když se zdroje liší. **Kaufland**: kaufland.cz s vybranou prodejnou
+   Brandýs n. L. (ceny se liší podle prodejny). **Lidl**: lidl.cz (celostátní ceny; pozor, některé akce jsou jen s Lidl Plus –
+   napiš to do `deal_note`). Albert, Billa, Penny, Tesco, Globus, COOP – jejich letákové stránky.
+4. **Drogerie** (když `stock_up` nebo je drogerie potřeba): dm.cz, rossmann.cz, teta.cz (+ drogerie v Lidlu/Kauflandu, často levnější).
+5. Běžné ceny pro porovnání: Rohlík, Košík (+ naše `price_history`).
+
+Když se cena mezi zdroji liší, ber tu z oficiálního webu, do `deal_note` napiš „ověř cenu“ a do historie ulož obě (různé `source`).
 Zaměř se na suroviny, které dávají smysl pro vaření: zelenina, ovoce, maso, ryby, mléčné, luštěniny, obiloviny, těstoviny, konzervy, mražené.
 **Hlídej platnost akce vs. `shop_date`.**
 
@@ -120,7 +159,19 @@ Jako výjimku smíš použít čerstvý návrh (suggested), pokud se výrazně h
 5. **Nevracet se**: neopakuj recepty z posledních 2 plánů (`history`), preferuj ty s nižším `times_planned`.
 6. **Děti 1, 4 a 6 let**: nic pálivého, málo soli, rybí kosti pozor – `kid_notes` respektuj.
 7. **Cena**: preferuj recepty, jejichž hlavní (drahé) suroviny jsou v akci `super`/`dobra`. Sdílej suroviny mezi jídly (ať nezbývá půl balení).
-8. Respektuj `note` z požadavku.
+8. Respektuj `note` z požadavku. **Konkrétní jídlo v poznámce („určitě svíčková“) má přednost před vším** – zařaď ho
+   i bez akce. Když ho nemáme v receptech, najdi kvalitní recept (web), ulož ho jako `approved` (výslovně ho chtěli)
+   a suroviny nakup normálně, i když nejsou ve slevě. Ostatní jídla pak vybírej tak, aby s ním neporušila pravidla 1–4.
+9. **Zásoby doma** (`pantry`): přednostně vyber recepty, které spotřebují, co mají doma – hlavně to, co **brzy projde**
+   (`expires_on` do 5 dnů) nebo je **staré** (zelenina/maso koupené před > 4 dny). Do `why` napiš „využije doma: …“.
+   Co mají doma v dostatečném množství, **na seznam nedávej**; když jen část, dokup rozdíl. Prošlé věci nepočítej.
+10. **Režim**:
+    - `normal` – šetři, ale vybírej nejlepší poměr cena/výkon: kvalita, živiny, vláknina, pestrost, rozumné množství.
+      Značkové/kvalitnější věci jsou OK, když je rozdíl malý.
+    - `economy` – co nejnižší cena celého nákupu: levnější jídla (luštěniny, vejce, kuřecí čtvrtky/stehna, sezónní
+      zelenina, brambory, mražená zelenina, mražená ryba), privátní značky, větší balení když se spotřebují, jeden obchod
+      když to dává smysl. Pořád ale platí pravidla 1–3 a 6 (pestrost, ryba, vláknina, děti) – úspora ne za cenu zdraví.
+      V `summary` uveď, o kolik je nákup levnější než v normálním režimu (odhad).
 
 ## 6. Nákupní seznam a publikace
 
@@ -132,8 +183,30 @@ Jako výjimku smíš použít čerstvý návrh (suggested), pokud se výrazně h
   až bude naplněná, odečti co mají doma).
 - `price` = odhad ceny za `qty_text`, `regular_price` = běžná cena za totéž (pro výpočet úspory), `verdict`, `deal_note`
   (např. „akce do 13. 12., nejlevněji za 6 měsíců“), `valid_to`, `for_recipes` (názvy jídel), `aisle`.
-- **Nedávej na seznam položky jen proto, že jsou v akci** – jen co je potřeba na jídla (výjimka: výrazná `super` akce na
-  trvanlivou základní věc, kterou běžně používají – pak max. 2–3 takové položky s `deal_note: "zásoba – super akce"`).
+- **Nedávej na seznam položky jen proto, že jsou v akci** – jen co je potřeba na jídla, snídaně a zásoby podle pravidel níže.
+- Obchody jen z `stores` požadavku (`kdekoli` je vždy povolené).
+
+### Snídaně a svačiny (`breakfast: true`)
+Přidej běžné věci na snídaně a svačiny na dny do příštího nákupu (2 dospělí + děti 1, 4, 6 let), `for_recipes: ["Snídaně a svačiny"]`.
+Typicky kupují: šunka, sýry (plátkový, eidam, cottage/tvaroh), pečivo (celozrnné), mléko, vejce, bílé jogurty, ovocné kapsičky,
+listový salát, zelenina na svačinu (okurka, paprika, mrkev, cherry rajčata), ovoce, máslo, pomazánky, ovesné vločky.
+Odečti, co mají doma (`pantry`). I tady hledej akce a ověřuj slevy, stejně jako u jídel.
+
+### Přidaný cukr (`settings.allow_added_sugar`)
+Když je `false` (výchozí): u ovocných a dětských produktů (kapsičky, přesnídávky, jogurty, müsli, cereálie, džusy,
+ovocné tyčinky) nabízej **jen varianty bez přidaného cukru** (100 % ovoce, bílý jogurt + ovoce zvlášť). Do `deal_note` „bez přid. cukru“.
+
+### Zásoby (`stock_up: true`)
+Upozorni na věci, které jsou tak levné, že se **nevyplatí čekat na příští nákup** a **vydrží déle než ~3 týdny**:
+trvanlivé potraviny (rýže, těstoviny, luštěniny, mouka, olej, olivový olej, konzervy, passata, káva, čaj, ořechy, sůl, koření,
+mražené) i **drogerie** podle `settings.appliances`:
+`mycka` → tablety, sůl, leštidlo · `pracka` → prací prášek/gel, aviváž, odvápňovač · `susicka` → vonné ubrousky do sušičky ·
+`kavovar` → káva, odvápňovač · `plenky` → plenky (velikost pro 1 rok), vlhčené ubrousky · `drogerie` → toaletní papír, mýdla,
+šampony, zubní pasty · `uklid` → saponát, čisticí prostředky, pytle.
+Pravidla: jen verdikt `super` (nebo `dobra` u drahých věcí, kde je úspora ≥ 50 Kč), jen co běžně používají, množství
+na **1–3 měsíce**, max. ~5 položek. `deal_note: "zásoba – …"` (proč se vyplatí, např. „nejlevněji za 6 měsíců, vydrží 2 roky“),
+`for_recipes: ["Zásoba"]`, `aisle: "drogerie"` u drogerie. Drogerii řaď do drogerie (dm/Rossmann/Teta) jen když tam
+nakupují a úspora dává smysl – jinak do Lidlu/Kauflandu.
 
 Ulož JSON a publikuj:
 ```json
@@ -156,6 +229,9 @@ Ulož JSON a publikuj:
 ```
 node agent/db.mjs publish-plan agent/tmp/plan.json --request <request_id>
 ```
-Příkaz vypíše i **text pro WhatsApp** – ukaž ho uživateli. Na konci shrň: jídla, celková cena, úspora, které slevy byly vyřazeny jako fiktivní/malé.
+Příkaz vypíše i **text pro WhatsApp** – ukaž ho uživateli.
+
+Po publikaci: suroviny ze zásob, které jídla spotřebují, uber v `pantry` (`pantry-set <id> amount=…`, nebo
+nastav `amount=0`, když se spotřebují celé – appka je pak ukáže k odmazání). Nic doma nemaž bez jistoty. Na konci shrň: jídla, celková cena, úspora, které slevy byly vyřazeny jako fiktivní/malé.
 
 Pokud něco selže, `request-status <id> error "Důvod česky"`.

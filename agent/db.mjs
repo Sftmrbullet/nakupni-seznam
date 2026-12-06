@@ -24,11 +24,18 @@ loadEnv();
 const URL_ = (process.env.SUPABASE_URL || '').replace(/\/$/, '');
 const KEY = process.env.SUPABASE_KEY || '';
 
-const STORES = ['kaufland', 'lidl', 'billa', 'norma', 'albert', 'kdekoli'];
+const STORES = ['lidl', 'kaufland', 'albert', 'billa', 'penny', 'tesco', 'globus', 'norma', 'coop', 'delmart',
+  'dm', 'rossmann', 'teta', 'kdekoli'];
 const CATEGORIES = ['lusteniny', 'testoviny', 'ryba', 'drubez', 'maso', 'vegetarianske', 'polevka', 'obiloviny'];
 const CUISINES = ['ceska', 'francouzska', 'italska', 'asijska', 'jina'];
 const VERDICTS = ['super', 'dobra', 'mala', 'fiktivni', 'bez_akce'];
-const STORE_LABEL = { kaufland: 'Kaufland', lidl: 'Lidl', billa: 'Billa', norma: 'Norma', albert: 'Albert', kdekoli: 'Kdekoli' };
+const STORE_LABEL = { kaufland: 'Kaufland', lidl: 'Lidl', billa: 'Billa', norma: 'Norma', albert: 'Albert', penny: 'Penny',
+  tesco: 'Tesco', globus: 'Globus', coop: 'COOP', delmart: 'Delmart', dm: 'dm', rossmann: 'Rossmann', teta: 'Teta', kdekoli: 'Kdekoli' };
+const DEFAULT_SETTINGS = {
+  stores: ['lidl', 'kaufland', 'billa', 'norma', 'dm', 'rossmann', 'teta'],
+  appliances: ['mycka', 'pracka', 'susicka', 'kavovar', 'plenky', 'drogerie', 'uklid'],
+  allow_added_sugar: false, default_mode: 'normal', breakfast_default: true, stock_up_default: true,
+};
 
 function die(msg) { console.error('CHYBA: ' + msg); process.exit(1); }
 function needConfig() {
@@ -54,7 +61,20 @@ async function rest(method, pathQ, body, extraHeaders = {}) {
   return text ? JSON.parse(text) : null;
 }
 const get = (q) => rest('GET', q);
-const post = (t, b) => rest('POST', t, b);
+// PostgREST u hromadného vložení vyžaduje u všech řádků stejné klíče → poslat po skupinách
+// se stejnou sadou polí (chybějící pole tak dostanou výchozí hodnotu z DB, ne null)
+async function post(t, b) {
+  if (!Array.isArray(b)) return rest('POST', t, b);
+  const groups = new Map();
+  for (const r of b) {
+    const sig = Object.keys(r).sort().join(',');
+    if (!groups.has(sig)) groups.set(sig, []);
+    groups.get(sig).push(r);
+  }
+  const out = [];
+  for (const rows of groups.values()) out.push(...(await rest('POST', t, rows)));
+  return out;
+}
 const patch = (q, b) => rest('PATCH', q, b);
 
 function readJson(file) {
@@ -76,7 +96,7 @@ function validateRecipe(r, i) {
   if (!Array.isArray(r.ingredients) || !r.ingredients.length) die(`${where}: chybí ingredients[]`);
   for (const ing of r.ingredients) if (!ing.name) die(`${where}: ingredience bez name`);
   const allowed = ['title', 'category', 'cuisine', 'servings', 'time_min', 'fiber', 'plant_count', 'kid_notes',
-    'ingredients', 'steps', 'tags', 'source_type', 'source_url', 'source_author', 'image_url', 'status', 'rating'];
+    'ingredients', 'steps', 'tags', 'source_type', 'source_url', 'source_author', 'image_url', 'status', 'rating', 'nutrition'];
   const clean = {};
   for (const k of allowed) if (r[k] !== undefined) clean[k] = r[k];
   clean.servings ??= 6;
@@ -111,8 +131,7 @@ function whatsappText(plan, items) {
   }
   const byStore = {};
   for (const it of items) (byStore[it.store] ||= []).push(it);
-  const order = ['lidl', 'kaufland', 'billa', 'norma', 'albert', 'kdekoli'];
-  for (const s of order) {
+  for (const s of STORES) {
     const list = byStore[s];
     if (!list?.length) continue;
     lines.push('', `*${STORE_LABEL[s] || s}*`);
@@ -146,6 +165,13 @@ const cmds = {
   prices-add <soubor.json>      uloží ceny z letáků / trhu do historie
   prices <hledaný text>         historie cen produktu
   whatsapp                      text aktivního seznamu pro WhatsApp
+  settings                      nastavení domácnosti z appky (obchody, spotřebiče, cukr, výchozí režim)
+  pantry                        zásoby doma (z appky – hlasem/ručně), seřazené podle data spotřeby
+  pantry-set <id> pole=hodnota ...   úprava zásoby (např. product_key, name, amount, unit)
+  pantry-add <soubor.json>      přidá zásoby [{name, amount, unit, location, expires_on, bought_on, product_key}]
+  nutrition-todo                recepty (approved+suggested) bez výživových hodnot
+  recipes-update <soubor.json>  hromadná úprava receptů [{id, nutrition, ...}]
+  versions <recipe_id>          předchozí verze receptu (drží se 2)
   seed                          naimportuje výchozí recepty (jen pokud je DB prázdná)
   check                         jen zjistí, jestli je co dělat (exit 0 = ano, 3 = ne)`);
   },
@@ -312,6 +338,57 @@ const cmds = {
     if (!plan) die('žádný aktivní plán');
     const items = await get(`list_items?plan_id=eq.${plan.id}&order=store,sort`);
     console.log(whatsappText(plan, items));
+  },
+
+  async settings() {
+    const rows = await get('settings?key=eq.household&select=value,updated_at');
+    out({ ...DEFAULT_SETTINGS, ...(rows[0]?.value || {}), _updated_at: rows[0]?.updated_at || null, _default: !rows.length });
+  },
+
+  async pantry() {
+    out(await get('pantry?order=expires_on.asc.nullslast,name'));
+  },
+
+  async 'pantry-set'(id, ...pairs) {
+    if (!id || !pairs.length) die('použití: pantry-set <id> pole=hodnota ...');
+    const body = { updated_at: new Date().toISOString() };
+    for (const p of pairs) {
+      const i = p.indexOf('=');
+      let v = p.slice(i + 1);
+      try { v = JSON.parse(v); } catch {}
+      body[p.slice(0, i)] = v;
+    }
+    out(await patch(`pantry?id=eq.${id}`, body));
+  },
+
+  async 'pantry-add'(file) {
+    let data = readJson(file);
+    if (!Array.isArray(data)) data = [data];
+    for (const [i, r] of data.entries()) if (!r.name) die(`zásoba #${i}: chybí name`);
+    const res = await post('pantry', data);
+    console.log(`uloženo ${res.length} zásob`);
+  },
+
+  async 'nutrition-todo'() {
+    out(await get('recipes?status=in.(approved,suggested)&nutrition=is.null&select=id,title,servings&order=title'));
+  },
+
+  async 'recipes-update'(file) {
+    let data = readJson(file);
+    if (!Array.isArray(data)) data = [data];
+    let n = 0;
+    for (const r of data) {
+      if (!r.id) die('recipes-update: každý záznam potřebuje id');
+      const { id, ...body } = r;
+      await patch(`recipes?id=eq.${id}`, body);
+      n++;
+    }
+    console.log(`upraveno ${n} receptů`);
+  },
+
+  async versions(id) {
+    if (!id) die('použití: versions <recipe_id>');
+    out(await get(`recipe_versions?recipe_id=eq.${id}&order=created_at.desc`));
   },
 
   async seed() {

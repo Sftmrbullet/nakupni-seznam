@@ -11,7 +11,8 @@
     "ryba": "alespoň 1× v každém seznamu (omega-3)",
     "vlaknina": "co nejvyšší – mikrobiom, cíl 30 různých rostlin týdně",
     "palive": "ne, pálivé jen dospělým na talíř",
-    "alergie": []
+    "alergie": [],
+    "mlete_maso": "nekupovat mleté – melou si sami; na seznam dát kus masa (krkovice, plec, hovězí přední/zadní) s poznámkou „umlít“"
   },
   "rozpocet": {
     "bezny_nakup_kc": 4000,
@@ -24,7 +25,8 @@
     "norma":    { "aktivni": true, "hlavni": false },
     "albert":   { "aktivni": false, "hlavni": false, "poznamka": "brzy – přepni na true, až bude v dosahu" }
   },
-  "mesto": null,
+  "mesto": "Brandýs nad Labem-Stará Boleslav",
+  "nakup_poznamka": "Preferují Kaufland a Lidl v Brandýse n. L. Ceny se mohou lišit podle prodejny (hlavně Kaufland) – akce Kauflandu ověřovat na kaufland.cz s vybranou prodejnou Brandýs, ne jen na kupi.cz (ta ukazuje Prahu).",
   "instagram_zdroje": [
     "gigigoesvegan",
     "cinadoma",
@@ -36,15 +38,29 @@
     "thefittnesschef_",
     "anna.marie.minus60kg"
   ],
-  "web_zdroje_letaku": [
-    "https://www.kupi.cz/",
-    "https://www.kupi.cz/letaky",
-    "https://www.lidl.cz/c/letaky/s10017390",
-    "https://www.kaufland.cz/letak.html",
-    "https://www.billa.cz/akcni-letaky",
-    "https://www.norma-online.cz/cs/nabidka/",
-    "https://www.albert.cz/letaky-a-katalogy"
-  ],
+  "obchody_poznamka": "Od v2 platí výběr obchodů z appky (node agent/db.mjs settings, případně stores v požadavku). Tahle sekce je jen záloha.",
+  "zdroje_akci": {
+    "agregatory": [
+      "https://www.kupi.cz/ (akce + historie cen produktu)",
+      "https://www.akcniceny.cz/ (křížová kontrola ceny a platnosti)"
+    ],
+    "oficialni": {
+      "lidl": "https://www.lidl.cz/c/letaky/s10017390",
+      "kaufland": "https://www.kaufland.cz/letak.html (vybrat prodejnu Brandýs n. L.)",
+      "albert": "https://www.albert.cz/letaky-a-katalogy",
+      "billa": "https://www.billa.cz/akcni-letaky",
+      "penny": "https://www.penny.cz/",
+      "tesco": "https://itesco.cz/akcni-nabidky/",
+      "globus": "https://www.globus.cz/",
+      "norma": "https://www.norma-online.cz/cs/nabidka/",
+      "coop": "https://www.coop.cz/"
+    },
+    "drogerie": {
+      "dm": "https://www.dm.cz/",
+      "rossmann": "https://www.rossmann.cz/",
+      "teta": "https://www.tetadrogerie.cz/"
+    }
+  },
   "trzni_reference": [
     "https://www.rohlik.cz/",
     "https://www.kosik.cz/",

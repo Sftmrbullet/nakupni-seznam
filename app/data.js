@@ -88,6 +88,25 @@ class LocalBackend {
   }
   async getRequests() { return clone(this.db.requests.slice(0, 10)); }
   async flushQueue() {}
+
+  async getSettings() { return clone(this.db.settings || {}); }
+  async saveSettings(v) { this.db.settings = v; this.save(); }
+  async getPantry() { return clone((this.db.pantry ||= [])); }
+  async addPantry(rows) {
+    this.db.pantry ||= [];
+    for (const r of rows) this.db.pantry.push({ id: uid(), created_at: nowIso(), updated_at: nowIso(), ...r });
+    this.save();
+  }
+  async updatePantry(id, p) { Object.assign((this.db.pantry || []).find((x) => x.id === id) || {}, p, { updated_at: nowIso() }); this.save(); }
+  async deletePantry(id) { this.db.pantry = (this.db.pantry || []).filter((x) => x.id !== id); this.save(); }
+  async getRecipeVersions(id) { return clone((this.db.versions || []).filter((v) => v.recipe_id === id).slice(0, 2)); }
+  async editRecipe(id, patch) {
+    const r = this.db.recipes.find((x) => x.id === id); if (!r) return;
+    this.db.versions ||= [];
+    this.db.versions.unshift({ id: uid(), recipe_id: id, data: clone(r), created_at: nowIso() });
+    this.db.versions = this.db.versions.filter((v, i, a) => v.recipe_id !== id || a.filter((w) => w.recipe_id === id).indexOf(v) < 2);
+    Object.assign(r, patch); this.save();
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -200,6 +219,30 @@ class SupabaseBackend {
   async getRequests() {
     return this.q(this.client.from('plan_requests').select('*').order('created_at', { ascending: false }).limit(10), 'requests');
   }
+
+  // nastavení domácnosti – sdílené mezi telefony, čte ho i agent
+  async getSettings() {
+    try {
+      const rows = await this.q(this.client.from('settings').select('value').eq('key', 'household'), 'settings');
+      return rows[0]?.value || {};
+    } catch { return {}; } // tabulka ještě neexistuje (nespuštěná migrace)
+  }
+  async saveSettings(value) {
+    await this.q(this.client.from('settings').upsert({ key: 'household', value, updated_at: new Date().toISOString() }));
+  }
+
+  async getPantry() {
+    return this.q(this.client.from('pantry').select('*').order('expires_on', { ascending: true, nullsFirst: false }).order('name'), 'pantry');
+  }
+  async addPantry(rows) { await this.q(this.client.from('pantry').insert(rows)); }
+  async updatePantry(id, p) { await this.q(this.client.from('pantry').update({ ...p, updated_at: new Date().toISOString() }).eq('id', id)); }
+  async deletePantry(id) { await this.q(this.client.from('pantry').delete().eq('id', id)); }
+
+  async getRecipeVersions(id) {
+    return this.q(this.client.from('recipe_versions').select('*').eq('recipe_id', id).order('created_at', { ascending: false }).limit(2));
+  }
+  // předchozí verzi uloží trigger v databázi (drží 2 poslední)
+  async editRecipe(id, patch) { await this.updateRecipe(id, patch); }
 }
 
 export async function createBackend() {

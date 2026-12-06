@@ -154,7 +154,7 @@ create table if not exists price_history (
 create index if not exists price_history_key_idx on price_history(product_key, observed_on desc);
 
 -- ---------------------------------------------------------------------
--- ZÁSOBY DOMA – připraveno pro verzi 2 (appka zatím nepoužívá)
+-- ZÁSOBY DOMA – appka (záložka Doma, i hlasem); agent je využívá při výběru jídel
 -- ---------------------------------------------------------------------
 create table if not exists pantry (
   id          uuid primary key default gen_random_uuid(),
@@ -168,6 +168,57 @@ create table if not exists pantry (
   expires_on  date,
   updated_at  timestamptz not null default now()
 );
+
+-- ---------------------------------------------------------------------
+-- v2: zásoby z appky (hlasem / ručně), nutriční hodnoty, verze receptů,
+--     nastavení domácnosti, volby požadavku
+-- ---------------------------------------------------------------------
+alter table pantry add column if not exists bought_on  date;        -- kdy koupeno (stáří)
+alter table pantry add column if not exists note       text;        -- původní text (např. z diktování)
+alter table pantry add column if not exists created_by text;
+alter table pantry add column if not exists created_at timestamptz not null default now();
+
+-- nutrition = {"main": {"label":"kari s kuřetem","kcal":..,"protein":..,"carbs":..,"sugar":..,"fat":..,"fiber":..,"salt":..},
+--              "side": {"label":"rýže natural", ...} | null, "per":"100 g", "portion_g": 450}
+alter table recipes add column if not exists nutrition jsonb;
+
+alter table plan_requests add column if not exists mode      text not null default 'normal';  -- normal | economy
+alter table plan_requests add column if not exists breakfast boolean not null default false;  -- přidat snídaně + svačiny
+alter table plan_requests add column if not exists stock_up  boolean not null default true;   -- nabídnout zásoby (trvanlivé, drogerie)
+alter table plan_requests add column if not exists stores    text[];                           -- obchody pro tento nákup
+
+-- nastavení domácnosti (jeden řádek key='household', value = JSON z appky)
+create table if not exists settings (
+  key        text primary key,
+  value      jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+-- předchozí verze receptů (drží se 2 poslední)
+create table if not exists recipe_versions (
+  id         uuid primary key default gen_random_uuid(),
+  recipe_id  uuid not null references recipes(id) on delete cascade,
+  data       jsonb not null,          -- celý řádek receptu před úpravou
+  created_by text,
+  created_at timestamptz not null default now()
+);
+create index if not exists recipe_versions_recipe_idx on recipe_versions(recipe_id, created_at desc);
+
+create or replace function recipes_keep_version() returns trigger
+language plpgsql as $$
+begin
+  if (old.title, old.category, old.cuisine, old.servings, old.time_min, old.kid_notes, old.ingredients, old.steps, old.tags)
+     is distinct from
+     (new.title, new.category, new.cuisine, new.servings, new.time_min, new.kid_notes, new.ingredients, new.steps, new.tags) then
+    insert into recipe_versions(recipe_id, data) values (old.id, to_jsonb(old));
+    delete from recipe_versions v where v.recipe_id = old.id and v.id not in
+      (select id from recipe_versions where recipe_id = old.id order by created_at desc limit 2);
+  end if;
+  return new;
+end $$;
+drop trigger if exists recipes_version on recipes;
+create trigger recipes_version before update on recipes
+  for each row execute function recipes_keep_version();
 
 -- ---------------------------------------------------------------------
 -- Automatické updated_at u receptů
@@ -191,7 +242,7 @@ do $$
 declare t text;
 begin
   foreach t in array array['recipes','recipe_inbox','plans','plan_requests',
-                           'list_items','price_history','pantry']
+                           'list_items','price_history','pantry','settings','recipe_versions']
   loop
     execute format('alter table %I enable row level security', t);
     execute format('drop policy if exists household_all on %I', t);
@@ -205,7 +256,7 @@ end $$;
 do $$
 declare t text;
 begin
-  foreach t in array array['list_items','plans','plan_requests','recipe_inbox','recipes']
+  foreach t in array array['list_items','plans','plan_requests','recipe_inbox','recipes','pantry','settings']
   loop
     begin
       execute format('alter publication supabase_realtime add table %I', t);
