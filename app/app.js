@@ -35,6 +35,7 @@ const DEFAULT_SETTINGS = {
   stores: ['lidl', 'kaufland', 'billa', 'norma', 'dm', 'rossmann', 'teta'],
   appliances: Object.keys(APPLIANCES), // nový uživatel: může se hodit všechno, v nastavení si odškrtne
   allow_added_sugar: false,
+  places: ['Domov'],
   default_mode: 'normal',
   breakfast_default: true,
   stock_up_default: true,
@@ -81,6 +82,9 @@ const dateCz = (d) => (d ? new Date(d).toLocaleDateString('cs-CZ', { weekday: 's
 const dateTimeCz = (d) => (d ? new Date(d).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
 const todayIso = () => new Date().toISOString().slice(0, 10);
 const me = () => loadConfig().name || '';
+// aktivní místo (domov) – volí se na každém telefonu zvlášť
+const places = () => (state.settings.places?.length ? state.settings.places : ['Domov']);
+const activePlace = () => { const p = loadConfig().place; return places().includes(p) ? p : places()[0]; };
 
 function toast(msg, ms = 2500) {
   const t = document.getElementById('toast');
@@ -107,7 +111,7 @@ async function loadData() {
       backend.getSettings().then((x) => (state.settings = { ...DEFAULT_SETTINGS, ...x })),
     ];
     if (r.name === 'doma') {
-      jobs.push(backend.getPantry().then((x) => (state.pantry = x)));
+      jobs.push(backend.getPantry().then((x) => { state.pantryAll = x; }));
       jobs.push(backend.getInbox().then((x) => (state.inbox = x)));
     }
     if ((r.name === 'recept' || r.name === 'upravit') && r.arg) {
@@ -123,6 +127,7 @@ async function loadData() {
     if (r.name === 'jidla') jobs.push(backend.getRequests().then((x) => (state.requests = x)));
     if (r.name === 'pridat') jobs.push(backend.getInbox().then((x) => (state.inbox = x)));
     await Promise.all(jobs);
+    filterPantry();
   } catch (e) {
     console.error(e);
     state.error = e.message || String(e);
@@ -340,6 +345,7 @@ function viewJidla() {
     <label class="lbl">Režim</label>
     <div class="segs">${modes}</div>
     <div class="small muted">${modeHint}</div>
+    ${places().length > 1 ? `<label class="lbl">Kde budeme vařit (podle zásob)</label><div class="chips wrap">${placeChips('req-place')}</div>` : ''}
     <label class="lbl">Kde chceme nakoupit</label>
     <div class="chips wrap">${storeChips}</div>
     ${check('breakfast', 'Snídaně a svačiny', 'šunka, sýry, pečivo, mléko, vejce, jogurty, kapsičky, listový salát, ovoce…')}
@@ -588,6 +594,17 @@ const pantryLine = (p) => [p.amount != null ? `${String(p.amount).replace('.', '
   p.location || '', p.bought_on ? `koupeno ${dateCz(p.bought_on)}` : '', p.expires_on ? `spotřebovat do ${dateCz(p.expires_on)}` : '']
   .filter(Boolean).join(' · ');
 
+function filterPantry() {
+  state.pantry = (state.pantryAll || []).filter((p) => (p.place || 'Domov') === activePlace());
+}
+
+function placeChips(action = 'place') {
+  return places().map((p) => {
+    const n = (state.pantryAll || []).filter((x) => (x.place || 'Domov') === p).length;
+    return `<button type="button" class="chip ${activePlace() === p ? 'on' : ''}" data-action="${action}" data-place="${esc(p)}">🏠 ${esc(p)}${action === 'place' ? `<b>${n}</b>` : ''}</button>`;
+  }).join('');
+}
+
 function viewDoma() {
   const speech = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
   const draft = ui.pantryDraft.map((p, i) => p.remove
@@ -615,11 +632,13 @@ function viewDoma() {
     </div>`;
   }).join('');
   const expiring = state.pantry.filter((p) => p.expires_on && p.expires_on <= soon).length;
-  const photos = state.inbox.filter((x) => x.purpose === 'pantry' && (x.status !== 'done' || Date.now() - new Date(x.created_at) < 864e5))
+  const photos = state.inbox.filter((x) => x.purpose === 'pantry' && (x.place || 'Domov') === activePlace() && (x.status !== 'done' || Date.now() - new Date(x.created_at) < 864e5))
     .map((x) => `<div class="req small">📷 ${esc(x.file_name || 'fotka')} · ${REQ_STATUS[x.status] || x.status}${x.message ? ` <span class="muted">· ${esc(x.message)}</span>` : ''}</div>`).join('');
   return `
   <h1 class="page">Doma</h1>
-  <p class="muted pad-x">Co máte doma. Notebook podle toho vybírá jídla (ať se nic nezkazí) a nekupuje, co už máte.</p>
+  <div class="chips wrap">${placeChips()}<button class="chip" data-action="place-add">＋ Místo</button>
+    ${places().length > 1 && !state.pantry.length ? `<button class="chip" data-action="place-del">✕ Odebrat „${esc(activePlace())}“</button>` : ''}</div>
+  <p class="muted pad-x">Zásoby místa <b>${esc(activePlace())}</b> – diktování i fotky se ukládají sem. Notebook podle nich vybírá jídla (ať se nic nezkazí) a nekupuje, co už máte.</p>
   <form class="card" data-form="pantry-parse">
     <h2>🎤 Řekni, co máte</h2>
     <textarea id="pt-text" data-keep rows="3" placeholder="např. 2 kg brambor koupené minulý týden, mléko 2 litry do 12. 12. a 10 vajec v lednici"></textarea>
@@ -811,6 +830,7 @@ const actions = {
   },
   async copy(el) { await navigator.clipboard.writeText(el.dataset.text); toast('Zkopírováno'); },
   'req-meals'(el) { ui.reqMeals = Number(el.dataset.n); render(); },
+  'req-place'(el) { actions.place(el); },
   'req-mode'(el) { ui.req.mode = el.dataset.mode; render(); },
   'req-store'(el) {
     const cur = new Set(ui.req.stores || state.settings.stores);
@@ -859,9 +879,30 @@ const actions = {
     rec.start(); actions.dictate.rec = rec;
     el.textContent = '⏹ Hotovo';
   },
+  place(el) {
+    const c = loadConfig(); c.place = el.dataset.place; saveConfig(c);
+    filterPantry(); render();
+  },
+  async 'place-add'() {
+    const name = (prompt('Název místa (např. Chalupa, Byt v Praze):') || '').trim();
+    if (!name) return;
+    if (places().includes(name)) return toast('Takové místo už je');
+    const value = { ...state.settings, places: [...places(), name] };
+    await backend.saveSettings(value); state.settings = value;
+    const c = loadConfig(); c.place = name; saveConfig(c);
+    filterPantry(); render(); toast(`Přidáno: ${name}`);
+  },
+  async 'place-del'() {
+    const p = activePlace();
+    if (places().length < 2 || state.pantry.length) return;
+    if (!confirm(`Odebrat místo „${p}“?`)) return;
+    const value = { ...state.settings, places: places().filter((x) => x !== p) };
+    await backend.saveSettings(value); state.settings = value;
+    filterPantry(); render();
+  },
   'draft-del'(el) { ui.pantryDraft.splice(Number(el.dataset.i), 1); render(); },
   async 'draft-save'() {
-    const add = ui.pantryDraft.filter((p) => !p.remove).map(({ remove, ...p }) => ({ ...p, created_by: me() || null }));
+    const add = ui.pantryDraft.filter((p) => !p.remove).map(({ remove, ...p }) => ({ ...p, place: activePlace(), created_by: me() || null }));
     let removed = 0; const missing = [];
     for (const p of ui.pantryDraft.filter((x) => x.remove)) {
       const hit = findPantry(p.name);
@@ -939,6 +980,7 @@ const forms = {
       breakfast: !!rq.breakfast,
       stock_up: !!rq.stock_up,
       stores,
+      place: activePlace(),
       shop_date: document.getElementById('rq-date').value || null,
       note: document.getElementById('rq-note').value.trim() || null,
       created_by: me() || null,
@@ -1011,7 +1053,7 @@ const forms = {
     if (!files.length) return toast('Vyfoť nebo vyber fotku');
     toast(`Nahrávám ${files.length}…`, 10000);
     try {
-      for (const f of files) await backend.addInbox({ kind: 'image', purpose: 'pantry', created_by: me() || null }, await compressImage(f));
+      for (const f of files) await backend.addInbox({ kind: 'image', purpose: 'pantry', place: activePlace(), created_by: me() || null }, await compressImage(f));
       input.value = '';
       await refresh(); toast('Nahráno ✓ Notebook položky doplní do zásob.');
     } catch (e) { toast('Nahrání selhalo: ' + e.message, 5000); }

@@ -185,6 +185,11 @@ alter table recipes add column if not exists nutrition jsonb;
 -- schránka slouží i pro fotky zásob (purpose = 'pantry' → agent z fotky přečte položky, množství, datum spotřeby)
 alter table recipe_inbox add column if not exists purpose text not null default 'recipe';
 
+-- více domovů (chalupa, byt…) – každý má své zásoby; seznam místa je v settings.places
+alter table pantry        add column if not exists place text not null default 'Domov';
+alter table recipe_inbox  add column if not exists place text;   -- ke kterému místu patří fotka zásob
+alter table plan_requests add column if not exists place text;   -- ze kterého domova se vaří (jeho zásoby)
+
 alter table plan_requests add column if not exists mode      text not null default 'normal';  -- normal | economy
 alter table plan_requests add column if not exists breakfast boolean not null default false;  -- přidat snídaně + svačiny
 alter table plan_requests add column if not exists stock_up  boolean not null default true;   -- nabídnout zásoby (trvanlivé, drogerie)

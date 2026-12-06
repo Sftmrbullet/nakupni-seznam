@@ -35,7 +35,7 @@ const STORE_LABEL = { kaufland: 'Kaufland', lidl: 'Lidl', billa: 'Billa', norma:
 const DEFAULT_SETTINGS = {
   stores: ['lidl', 'kaufland', 'billa', 'norma', 'dm', 'rossmann', 'teta'],
   appliances: ['mycka', 'pracka', 'susicka', 'kavovar', 'plenky', 'drogerie', 'uklid'],
-  allow_added_sugar: false, default_mode: 'normal', breakfast_default: true, stock_up_default: true,
+  allow_added_sugar: false, places: ['Domov'], default_mode: 'normal', breakfast_default: true, stock_up_default: true,
 };
 
 function die(msg) { console.error('CHYBA: ' + msg); process.exit(1); }
@@ -168,7 +168,7 @@ const cmds = {
   whatsapp                      text aktivního seznamu pro WhatsApp
   settings                      nastavení domácnosti z appky (obchody, spotřebiče, cukr, výchozí režim)
   settings-local <soubor.json>  uloží zjištěné prodejny/rozvoz k adrese {address, branches:{…}, delivery:{…}}
-  pantry                        zásoby doma (z appky – hlasem/ručně), seřazené podle data spotřeby
+  pantry [místo]                zásoby (z appky – hlasem/fotkou), volitelně jen pro místo (např. Domov)
   pantry-set <id> pole=hodnota ...   úprava zásoby (např. product_key, name, amount, unit)
   pantry-add <soubor.json>      přidá zásoby [{name, amount, unit, location, expires_on, bought_on, product_key}]
   nutrition-todo                recepty (approved+suggested) bez výživových hodnot
@@ -358,8 +358,9 @@ const cmds = {
     console.log('uloženo: prodejny ' + Object.keys(local.branches || {}).join(', ') + ' · rozvoz ' + JSON.stringify(local.delivery || {}));
   },
 
-  async pantry() {
-    out(await get('pantry?order=expires_on.asc.nullslast,name'));
+  async pantry(...place) {
+    const p = place.join(' ');
+    out(await get(`pantry?${p ? `place=eq.${encodeURIComponent(p)}&` : ''}order=place,expires_on.asc.nullslast,name`));
   },
 
   async 'pantry-set'(id, ...pairs) {

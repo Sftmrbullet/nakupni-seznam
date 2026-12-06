@@ -36,13 +36,15 @@ Požadavek z appky má `meals` (počet jídel), `shop_date` (kdy jedou nakupovat
 - `breakfast` – přidat **snídaně a svačiny** (viz krok 6),
 - `stock_up` – nabídnout **výhodné zásoby** trvanlivých věcí a drogerie (viz krok 6),
 - `stores` – obchody, kde tentokrát chtějí nakoupit (jen tam!). Když je `null`, ber `stores` z nastavení.
+- `place` – ve kterém domově budou vařit (`settings.places`, výchozí „Domov“). **Zásoby ber jen z tohoto místa**
+  (`pantry` má sloupec `place`); zásoby jiných domovů ignoruj.
 
 Ihned ho označ: `node agent/db.mjs request-status <id> processing`.
 
 Dále vždy načti:
 ```
 node agent/db.mjs settings     # obchody, spotřebiče (myčka, pračka…), allow_added_sugar, výchozí režim
-node agent/db.mjs pantry       # co mají doma (množství, kdy koupeno, datum spotřeby)
+node agent/db.mjs pantry Domov # co mají doma v místě z požadavku (množství, kdy koupeno, datum spotřeby)
 ```
 ### Adresa → konkrétní prodejny a rozvoz
 `settings.address` = adresa domácnosti (když chybí, ber `mesto` z `data/config.json`). Když `settings.local` chybí,
@@ -62,7 +64,7 @@ Košík „Slevy“) a jsou i referencí běžné ceny. Doprava: zohledni poplat
 použij, jen když se to celkově vyplatí, nebo na věci, které jinde nekoupí; poplatek napiš do `summary`.
 
 **Fotky zásob**: položky ve schránce s `purpose: "pantry"` nejsou recepty. Stáhni fotku (`download`), rozpoznej každou
-věc a ulož `pantry-add agent/tmp/pantry.json` – u každé položky musí být **co to je** (`name`, `product_key`),
+věc a ulož `pantry-add agent/tmp/pantry.json` – s `place` z fotky (schránka má `place`, prázdné = „Domov“); u každé položky musí být **co to je** (`name`, `product_key`),
 **kolik** (`amount` + `unit`; odhadni z balení/počtu kusů, např. „mléko 1 l“, „3 ks“) a **datum spotřeby**
 (`expires_on`), jen když je na fotce čitelné – nikdy si ho nevymýšlej. Pak `inbox-status <id> done - "Přidáno N položek"`.
 Nečitelná fotka → `inbox-status <id> error - "Důvod česky"`.
