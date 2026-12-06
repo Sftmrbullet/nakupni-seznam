@@ -34,7 +34,8 @@ const STORE_LABEL = { kaufland: 'Kaufland', lidl: 'Lidl', billa: 'Billa', norma:
   rohlik: 'Rohlík.cz', kosik: 'Košík.cz', kdekoli: 'Kdekoli' };
 const DEFAULT_SETTINGS = {
   stores: ['lidl', 'kaufland', 'billa', 'norma', 'dm', 'rossmann', 'teta'],
-  appliances: ['mycka', 'pracka', 'susicka', 'kavovar', 'plenky', 'drogerie', 'uklid'],
+  appliances: ['mycka', 'pracka', 'susicka', 'kavovar', 'drogerie', 'uklid'],
+  family: [], diet_goals: [],
   allow_added_sugar: false, places: ['Domov'], default_mode: 'normal', breakfast_default: true, stock_up_default: true,
 };
 
@@ -82,7 +83,7 @@ function readJson(file) {
   if (!file) die('chybí cesta k JSON souboru');
   const p = path.resolve(file);
   if (!fs.existsSync(p)) die('soubor neexistuje: ' + p);
-  try { return JSON.parse(fs.readFileSync(p, 'utf8')); }
+  try { return JSON.parse(fs.readFileSync(p, 'utf8').replace(/^﻿/, '')); } // BOM z PowerShellu
   catch (e) { die('neplatný JSON v ' + p + ': ' + e.message); }
 }
 const out = (x) => console.log(JSON.stringify(x, null, 2));
@@ -167,6 +168,7 @@ const cmds = {
   prices <hledaný text>         historie cen produktu
   whatsapp                      text aktivního seznamu pro WhatsApp
   settings                      nastavení domácnosti z appky (obchody, spotřebiče, cukr, výchozí režim)
+  settings-merge <soubor.json>  přepíše vybrané klíče nastavení (např. {"family":[…]}) – jen na výslovné přání
   settings-local <soubor.json>  uloží zjištěné prodejny/rozvoz k adrese {address, branches:{…}, delivery:{…}}
   pantry [místo]                zásoby (z appky – hlasem/fotkou), volitelně jen pro místo (např. Domov)
   pantry-set <id> pole=hodnota ...   úprava zásoby (např. product_key, name, amount, unit)
@@ -345,6 +347,15 @@ const cmds = {
   async settings() {
     const rows = await get('settings?key=eq.household&select=value,updated_at');
     out({ ...DEFAULT_SETTINGS, ...(rows[0]?.value || {}), _updated_at: rows[0]?.updated_at || null, _default: !rows.length });
+  },
+
+  async 'settings-merge'(file) {
+    const patchV = readJson(file);
+    const rows = await get('settings?key=eq.household&select=value');
+    const value = { ...DEFAULT_SETTINGS, ...(rows[0]?.value || {}), ...patchV };
+    if (rows.length) await patch('settings?key=eq.household', { value, updated_at: new Date().toISOString() });
+    else await post('settings', { key: 'household', value });
+    console.log('nastavení uloženo: ' + Object.keys(patchV).join(', '));
   },
 
   async 'settings-local'(file) {

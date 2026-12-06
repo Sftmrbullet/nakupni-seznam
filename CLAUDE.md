@@ -179,11 +179,13 @@ Jako výjimku smíš použít čerstvý návrh (suggested), pokud se výrazně h
 
 **Pravidla (závazná):**
 1. **Každá `category` max. 1×** – nikdy dvě stejná jídla (1 luštěniny, 1 těstoviny, 1 ryba …).
-2. **Ryba alespoň 1×** v každém plánu (omega-3), pokud plán má ≥ 3 jídla.
+2. **Ryba alespoň 1×** v každém plánu (omega-3), pokud plán má ≥ 3 jídla – neplatí, když rodina ryby nejí
+   (všichni vegetariáni/vegani nebo alergie na ryby); pak omega-3 z lněného/chia semínka a vlašských ořechů.
 3. **Vysoká vláknina**: převaha `fiber: vysoka`, cíl co nejvíc různých rostlin dohromady (luštěniny, celozrnné, zelenina, semínka).
 4. **Pestrost kuchyní**: max. 2 jídla ze stejné `cuisine`; střídat české, francouzské, italské a asijské.
 5. **Nevracet se**: neopakuj recepty z posledních 2 plánů (`history`), preferuj ty s nižším `times_planned`.
-6. **Děti 1, 4 a 6 let**: nic pálivého, málo soli, rybí kosti pozor – `kid_notes` respektuj.
+6. **Rodina a strava** (`settings.family`, `settings.diet_goals`) – viz sekce „Rodina a strava“ níže. Děti: nic
+   pálivého, málo soli, rybí kosti pozor – `kid_notes` respektuj.
 7. **Cena**: preferuj recepty, jejichž hlavní (drahé) suroviny jsou v akci `super`/`dobra`. Sdílej suroviny mezi jídly (ať nezbývá půl balení).
 8. Respektuj `note` z požadavku. **Konkrétní jídlo v poznámce („určitě svíčková“) má přednost před vším** – zařaď ho
    i bez akce. Když ho nemáme v receptech, najdi kvalitní recept (web), ulož ho jako `approved` (výslovně ho chtěli)
@@ -214,6 +216,28 @@ Jako výjimku smíš použít čerstvý návrh (suggested), pokud se výrazně h
 - **Nedávej na seznam položky jen proto, že jsou v akci** – jen co je potřeba na jídla, snídaně a zásoby podle pravidel níže.
 - Obchody jen z `stores` požadavku (`kdekoli` je vždy povolené).
 
+### Rodina a strava (`settings.family`, `settings.diet_goals`)
+Každý člen: `{name, birth_year, diet, avoid[], needs[], note}` (věk = letošní rok − `birth_year`).
+- **Porce**: místo pevných 6 porcí sečti rodinu – dospělý 1, dítě < 2 let 0,3, 2–3 roky 0,4, 4–6 let 0,5,
+  7–10 let 0,7, 11–14 let 0,9, 70+ let 0,8 (appka ukazuje stejný součet). Recepty v DB zůstávají na 6 porcí,
+  na seznamu množství přepočítej (a zaokrouhli na balení). Prázdná rodina → `data/config.json` (2 dospělí, děti 1, 4, 6).
+- **`avoid`** (alergie, intolerance – lepek, laktóza, ořechy, vejce, ryby, …) platí pro **všechna jídla**, protože se vaří
+  společně: takové recepty vynech, nebo použij náhradu (bezlepkové těstoviny, bezlaktózové mléko) a napiš ji do `why`.
+  Hlídej i skryté zdroje (lepek v kroupách, sójové omáčce, strouhance; ořechy v pestu). U alergie **nikdy neriskuj**.
+- **`diet`** jednotlivce: když jsou všichni vegetariáni/vegani → jen taková jídla. Když jen někdo → masová jídla
+  plánuj tak, aby šlo maso dát zvlášť (kari, rizoto, těstoviny – bezmasá porce bokem), napiš to do `why`
+  a aspoň polovina jídel ať je pro něj celá. `pesce` = ryby ano, maso ne; `flexi` = maso max. 1–2× za plán.
+- **`diet_goals`** celé rodiny: `lowcarb`/`keto` (méně příloh, víc zeleniny a bílkovin; u dětí přílohu nech), `protein`,
+  `stredomorska`, `malo_soli`, `diabetik` (bez přidaného cukru, celozrnné, nízký GI), `fodmap` (bez cibule/česneku,
+  luštěnin ve velkém…), `lehka`. Dětem jídlo nikdy neořezávej (keto/lowcarb jen pro dospělé – přílohu dětem zvlášť).
+- **`needs`** (podle věku, vybrané v appce) → přidej na seznam / hlídej akce, `for_recipes: ["<jméno> – potřeby"]`:
+  `plenky` (velikost podle věku), vlhčené ubrousky · `kojenecke_mleko` (batolecí mléko – stejná značka, kterou mají,
+  jinak se zeptej v `summary`) · `prikrmy` (přesnídávky bez přid. cukru) · `noc_plenky` · `svacinky` (svačiny do
+  školky/školy) · `tehotenstvi` (žádné syrové maso/vejce, tuňák/mečoun max. 1×, nepasterizované sýry ne) ·
+  `inkontinence` (pomůcky pro dospělé) · `mekka` (měkčí jídla – rizota, dušené, polévky) · `doplnky` (vit. D, B12).
+  Spotřební věci (plenky, mléko, pomůcky) kupuj jako zásoby, když jsou v akci, jinak jen když dochází (`pantry`).
+- `note` člena respektuj (např. „nemá rád koriandr“).
+
 ### Snídaně a svačiny (`breakfast: true`)
 Přidej běžné věci na snídaně a svačiny na dny do příštího nákupu (2 dospělí + děti 1, 4, 6 let), `for_recipes: ["Snídaně a svačiny"]`.
 Typicky kupují: šunka, sýry (plátkový, eidam, cottage/tvaroh), pečivo (celozrnné), mléko, vejce, bílé jogurty, ovocné kapsičky,
@@ -229,7 +253,7 @@ Upozorni na věci, které jsou tak levné, že se **nevyplatí čekat na příš
 trvanlivé potraviny (rýže, těstoviny, luštěniny, mouka, olej, olivový olej, konzervy, passata, káva, čaj, ořechy, sůl, koření,
 mražené) i **drogerie** podle `settings.appliances`:
 `mycka` → tablety, sůl, leštidlo · `pracka` → prací prášek/gel, aviváž, odvápňovač · `susicka` → vonné ubrousky do sušičky ·
-`kavovar` → káva, odvápňovač · `plenky` → plenky (velikost pro 1 rok), vlhčené ubrousky · `drogerie` → toaletní papír, mýdla,
+`kavovar` → káva, odvápňovač · `drogerie` → toaletní papír, mýdla,
 šampony, zubní pasty · `uklid` → saponát, čisticí prostředky, pytle.
 Pravidla: jen verdikt `super` (nebo `dobra` u drahých věcí, kde je úspora ≥ 50 Kč), jen co běžně používají.
 **Počet položek ani množství neomezuj** – rozhoduje úspora. Když je sleva opravdu velká a věc vydrží (toaletní papír,

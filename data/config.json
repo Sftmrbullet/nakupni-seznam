@@ -3,7 +3,7 @@
     "dospeli": 2,
     "deti_vek": [1, 4, 6],
     "porci_na_jidlo": 6,
-    "poznamka": "Porce počítat jako 6 dospělých porcí na jídlo."
+    "poznamka": "Záloha – od v2 platí rodina z appky (node agent/db.mjs settings → family). Recepty v DB jsou na 6 dospělých porcí."
   },
   "chute": {
     "kuchyne": ["ceska", "francouzska", "italska", "asijska"],

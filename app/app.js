@@ -27,11 +27,42 @@ const APPLIANCES = {
   pracka: 'Pračka (prášek/gel, aviváž, odvápňovač)',
   susicka: 'Sušička prádla',
   kavovar: 'Kávovar (káva, odvápňovač)',
-  plenky: 'Plenky a vlhčené ubrousky',
   drogerie: 'Běžná drogerie (toaletní papír, mýdla, šampony, zubní pasty)',
   uklid: 'Úklid (saponát, čistící prostředky, pytle na odpad)',
 };
+// --- rodina a strava -------------------------------------------------------
+const DIETS = { vse: 'Jí vše', flexi: 'Flexitarián (maso občas)', pesce: 'Pescetarián (ryby ano, maso ne)',
+  vegetarian: 'Vegetarián', vegan: 'Vegan' };
+// 14 alergenů EU + nejčastější intolerance
+const AVOID = { lepek: 'Lepek (celiakie)', laktoza: 'Laktóza', mleko: 'Mléčná bílkovina', vejce: 'Vejce', arasidy: 'Arašídy',
+  orechy: 'Ořechy', soja: 'Sója', ryby: 'Ryby', koryse: 'Korýši', mekkysi: 'Měkkýši', celer: 'Celer', horcice: 'Hořčice',
+  sezam: 'Sezam', siricitany: 'Siřičitany', lupina: 'Vlčí bob (lupina)', histamin: 'Histamin', fruktoza: 'Fruktóza',
+  veprove: 'Vepřové', houby: 'Houby', palive: 'Pálivé' };
+const GOALS = { lowcarb: 'Low-carb (méně sacharidů)', keto: 'Keto', protein: 'Víc bílkovin', stredomorska: 'Středomořská',
+  malo_soli: 'Málo soli (tlak)', diabetik: 'Diabetická (bez přid. cukru, nízký GI)', fodmap: 'Low FODMAP (citlivé střevo)',
+  lehka: 'Lehce stravitelná' };
+// potřeby podle věku – nabídnou se jen u odpovídajícího věku
+const NEEDS = {
+  plenky: { label: 'Plenky + vlhčené ubrousky', min: 0, max: 4, on: [0, 3] },
+  kojenecke_mleko: { label: 'Kojenecké / batolecí mléko', min: 0, max: 3, on: [0, 1] },
+  prikrmy: { label: 'Příkrmy a přesnídávky', min: 0, max: 3, on: [0, 2] },
+  noc_plenky: { label: 'Plenkové kalhotky na noc', min: 2, max: 7 },
+  svacinky: { label: 'Svačiny do školky / školy', min: 2, max: 15, on: [3, 15] },
+  tehotenstvi: { label: 'Těhotenství / kojení (bez syrového masa, ryb s rtutí…)', min: 15, max: 55 },
+  inkontinence: { label: 'Inkontinenční pomůcky', min: 60, max: 120 },
+  mekka: { label: 'Měkčí, lehce stravitelná jídla', min: 70, max: 120 },
+  doplnky: { label: 'Doplňky (vitamín D, B12…)', min: 60, max: 120 },
+};
+const thisYear = () => new Date().getFullYear();
+const ageOf = (m) => (m.birth_year ? thisYear() - m.birth_year : null);
+const ageGroup = (a) => (a == null ? '🙂' : a < 3 ? '👶' : a < 7 ? '🧒' : a < 15 ? '🧑‍🎓' : a < 70 ? '🧑' : '🧓');
+const ageText = (a) => (a == null ? '' : a === 0 ? 'do 1 roku' : a === 1 ? '1 rok' : a < 5 ? `${a} roky` : `${a} let`);
+const needsFor = (a) => Object.entries(NEEDS).filter(([, n]) => a != null && a >= n.min && a <= n.max);
+const defaultNeeds = (a) => needsFor(a).filter(([, n]) => n.on && a >= n.on[0] && a <= n.on[1]).map(([k]) => k);
+
 const DEFAULT_SETTINGS = {
+  family: [],
+  diet_goals: [],
   stores: ['lidl', 'kaufland', 'billa', 'norma', 'dm', 'rossmann', 'teta'],
   appliances: Object.keys(APPLIANCES), // nový uživatel: může se hodit všechno, v nastavení si odškrtne
   allow_added_sugar: false,
@@ -725,6 +756,7 @@ function viewNastaveni() {
     <button class="btn primary block" type="submit">Uložit jméno</button>
     <p class="small muted">Druhý telefon pak vidí, kdo co odškrtl.</p>
   </form>
+  ${familyCard()}
   ${householdCard()}
   <form class="card" data-form="supabase">
     <h2>Propojení (Supabase)</h2>
@@ -746,6 +778,85 @@ function viewNastaveni() {
   </div>` : ''}
   ${!backend.isRemote ? `<div class="card"><button class="btn ghost block" data-action="reset-local">Obnovit ukázková data</button></div>` : ''}
   <p class="small muted center">Nákupní seznam v2.0</p>`;
+}
+
+// --- RODINA A STRAVA --------------------------------------------------------
+const chipBox = (name, value, label, on) =>
+  `<label class="chip toggle"><input type="checkbox" name="${name}" value="${value}" ${on ? 'checked' : ''}>${esc(label)}</label>`;
+
+function memberSummary(m) {
+  const a = ageOf(m);
+  const bits = [ageText(a), m.diet && m.diet !== 'vse' ? DIETS[m.diet] : '',
+    ...(m.avoid || []).map((k) => 'bez: ' + (AVOID[k] || k).replace(/ \(.*\)/, '').toLowerCase()),
+    ...(m.needs || []).map((k) => NEEDS[k]?.label.replace(/ \(.*\)/, ''))].filter(Boolean);
+  return bits.join(' · ');
+}
+
+function memberForm(m) {
+  const a = ageOf(m);
+  const needs = needsFor(a);
+  return `<form class="member-form" data-form="member" id="mb-form">
+    <div class="row gap">
+      <div style="flex:2"><label class="lbl" for="mb-name">Jméno</label><input id="mb-name" data-keep name="name" value="${esc(m.name || '')}" placeholder="např. Anička"></div>
+      <div style="flex:1"><label class="lbl" for="mb-age">Věk (roky)</label><input id="mb-age" data-keep name="age" type="number" inputmode="numeric" min="0" max="120" value="${a ?? ''}" placeholder="0 = miminko"></div>
+    </div>
+    <label class="lbl" for="mb-diet">Stravování</label>
+    <select id="mb-diet" name="diet">${Object.entries(DIETS).map(([k, l]) => `<option value="${k}" ${(m.diet || 'vse') === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+    <label class="lbl">Nesmí / nejí (alergie, intolerance)</label>
+    <div class="chips wrap">${Object.entries(AVOID).map(([k, l]) => chipBox('avoid', k, l, (m.avoid || []).includes(k))).join('')}</div>
+    ${needs.length ? `<label class="lbl">Potřeby podle věku – hlídat akce a dávat na seznam</label>
+      <div class="chips wrap">${needs.map(([k, n]) => chipBox('needs', k, n.label, (m.needs || []).includes(k))).join('')}</div>`
+      : a == null ? '<div class="small muted mt">Po zadání věku nabídnu, co se může hodit (plenky, kojenecké mléko…).</div>' : ''}
+    <label class="lbl" for="mb-note">Poznámka (nepovinné)</label>
+    <input id="mb-note" data-keep name="note" value="${esc(m.note || '')}" placeholder="např. nemá rád koriandr, nosí plenky jen na noc">
+    <div class="row gap mt">
+      <button class="btn primary" type="submit" style="flex:1">Uložit</button>
+      <button class="btn ghost" type="button" data-action="member-cancel">Zrušit</button>
+      ${m.id && state.settings.family.some((x) => x.id === m.id) ? `<button class="btn ghost" type="button" data-action="member-del">Odebrat</button>` : ''}
+    </div>
+  </form>`;
+}
+
+function familyCard() {
+  const fam = state.settings.family || [];
+  const editing = ui.member;
+  const rows = fam.map((m) => editing && editing.id === m.id ? memberForm(editing) : `
+    <div class="member link" data-action="member-edit" data-id="${esc(m.id)}">
+      <span class="avatar">${ageGroup(ageOf(m))}</span>
+      <div class="item-main"><div class="item-name">${esc(m.name || 'Bez jména')}</div>
+        <div class="small muted">${esc(memberSummary(m)) || 'klepni a doplň věk'}</div></div>
+      <span class="muted">›</span>
+    </div>`).join('');
+  const goals = state.settings.diet_goals || [];
+  const portions = fam.length ? fam.reduce((s, m) => s + portionOf(ageOf(m)), 0) : null;
+  return `<div class="card">
+    <h2>👨‍👩‍👧 Rodina a strava</h2>
+    <div class="small muted">Podle toho notebook volí jídla, porce, a co hlídat v akcích.</div>
+    <div class="mt">${rows || '<div class="muted small">Zatím nikdo. Přidej sebe a ostatní, kdo s vámi jí.</div>'}</div>
+    ${editing && !editing.id ? memberForm(editing) : ''}
+    ${!editing ? `<button class="btn ghost block" data-action="member-add">＋ Člen rodiny</button>` : ''}
+    ${portions ? `<div class="small muted mt">Jedno jídlo = cca ${String(Math.round(portions * 10) / 10).replace('.', ',')} dospělé porce.</div>` : ''}
+    <form data-form="goals" id="goals-form">
+      <label class="lbl">Styl stravy celé rodiny (nepovinné)</label>
+      <div class="chips wrap">${Object.entries(GOALS).map(([k, l]) => chipBox('goals', k, l, goals.includes(k))).join('')}</div>
+    </form>
+  </div>`;
+}
+// dospělá porce = 1; děti a senioři méně (orientačně)
+const portionOf = (a) => (a == null ? 1 : a < 2 ? 0.3 : a < 4 ? 0.4 : a < 7 ? 0.5 : a < 11 ? 0.7 : a < 15 ? 0.9 : a < 70 ? 1 : 0.8);
+
+function collectMember() {
+  const f = document.getElementById('mb-form');
+  const val = (n) => f.querySelector(`[name="${n}"]`).value.trim();
+  const all = (n) => [...f.querySelectorAll(`input[name="${n}"]:checked`)].map((i) => i.value);
+  const age = val('age');
+  return { ...(ui.member || {}), name: val('name'), birth_year: age === '' ? null : thisYear() - Number(age),
+    diet: val('diet'), avoid: all('avoid'), needs: all('needs'), note: val('note') || null };
+}
+async function saveSettingsPatch(patch) {
+  const value = { ...state.settings, ...patch };
+  await backend.saveSettings(value);
+  state.settings = value;
 }
 
 function householdCard() {
@@ -831,6 +942,14 @@ const actions = {
   async copy(el) { await navigator.clipboard.writeText(el.dataset.text); toast('Zkopírováno'); },
   'req-meals'(el) { ui.reqMeals = Number(el.dataset.n); render(); },
   'req-place'(el) { actions.place(el); },
+  'member-add'() { ui.member = { id: null, diet: 'vse', avoid: [], needs: [] }; render(); },
+  'member-edit'(el) { ui.member = JSON.parse(JSON.stringify(state.settings.family.find((m) => m.id === el.dataset.id) || null)); render(); },
+  'member-cancel'() { ui.member = null; render(); },
+  async 'member-del'() {
+    const m = ui.member; if (!m || !confirm(`Odebrat ${m.name || 'člena'} z rodiny?`)) return;
+    await saveSettingsPatch({ family: state.settings.family.filter((x) => x.id !== m.id) });
+    ui.member = null; render();
+  },
   'req-mode'(el) { ui.req.mode = el.dataset.mode; render(); },
   'req-store'(el) {
     const cur = new Set(ui.req.stores || state.settings.stores);
@@ -1016,6 +1135,15 @@ const forms = {
       await refresh(); toast('Nahráno ✓');
     } catch (e) { toast('Nahrání selhalo: ' + e.message, 5000); }
   },
+  async member() {
+    const m = collectMember();
+    if (!m.name && m.birth_year == null) return toast('Vyplň aspoň jméno nebo věk');
+    const fam = [...(state.settings.family || [])];
+    const i = fam.findIndex((x) => x.id === m.id);
+    if (i >= 0) fam[i] = m; else fam.push({ ...m, id: m.id || 'm' + Date.now().toString(36) });
+    await saveSettingsPatch({ family: fam });
+    ui.member = null; render(); toast('Uloženo ✓');
+  },
   async household() {
     const f = document.getElementById('hh-form');
     const all = (n) => [...f.querySelectorAll(`input[name="${n}"]:checked`)].map((i) => i.value);
@@ -1103,6 +1231,20 @@ document.addEventListener('input', (e) => {
   if (e.target.dataset.input === 'recipe-search') { ui.recipeSearch = e.target.value; render(); }
 });
 document.addEventListener('change', (e) => {
+  // změna věku → nabídnout potřeby pro nový věk
+  if (e.target.id === 'mb-age') {
+    const before = ageOf(ui.member || {});
+    const m = collectMember();
+    const a = ageOf(m);
+    const allowed = needsFor(a).map(([k]) => k);
+    m.needs = m.needs.filter((k) => allowed.includes(k));
+    if (!m.needs.length || before == null) m.needs = [...new Set([...m.needs, ...defaultNeeds(a)])];
+    ui.member = m; render();
+  }
+  if (e.target.closest('#goals-form')) {
+    const goals = [...document.querySelectorAll('#goals-form input:checked')].map((i) => i.value);
+    saveSettingsPatch({ diet_goals: goals }).then(() => toast('Uloženo ✓')).catch((err) => toast('Chyba: ' + err.message));
+  }
   if (e.target.id === 'ad-file' || e.target.id === 'pt-file') {
     document.getElementById(e.target.id + '-list').textContent = [...e.target.files].map((f) => f.name).join(', ');
   }
