@@ -44,6 +44,23 @@ Dále vždy načti:
 node agent/db.mjs settings     # obchody, spotřebiče (myčka, pračka…), allow_added_sugar, výchozí režim
 node agent/db.mjs pantry       # co mají doma (množství, kdy koupeno, datum spotřeby)
 ```
+### Adresa → konkrétní prodejny a rozvoz
+`settings.address` = adresa domácnosti (když chybí, ber `mesto` z `data/config.json`). Když `settings.local` chybí,
+nebo `settings.local.address` ≠ `settings.address`, nebo je `checked_at` starší než 60 dní, zjisti:
+- **nejbližší prodejnu každého řetězce** ze `settings.stores` (název/adresa pobočky, ideálně do ~15 km; když řetězec
+  v okolí nemá prodejnu, napiš to – např. `"penny": "nejbližší Čelákovice, 9 km"`),
+- **rozvoz** na adresu: Rohlík, Košík (+ případně Albert/Tesco online) – ověř na jejich webu zadáním adresy/PSČ.
+Ulož `node agent/db.mjs settings-local agent/tmp/local.json`:
+```json
+{"address":"<přesně settings.address>","branches":{"kaufland":"Brandýs n. L., …","lidl":"…"},
+ "delivery":{"rohlik":true,"kosik":true},"note":"…"}
+```
+Appka to ukáže v Nastavení. **Akce a ceny pak hledej pro tyto konkrétní pobočky**, kde to jde (Kaufland: vybrat
+prodejnu na kaufland.cz; Albert, Billa, Penny mají také výběr prodejny/regionu). Lidl má celostátní ceny.
+**Rohlík/Košík** (když jsou v `stores` a vozí): ber je jako plnohodnotný obchod – mají vlastní akce (Rohlík „Akce týdne“,
+Košík „Slevy“) a jsou i referencí běžné ceny. Doprava: zohledni poplatek / minimální objednávku – online obchod
+použij, jen když se to celkově vyplatí, nebo na věci, které jinde nekoupí; poplatek napiš do `summary`.
+
 Zásoby zadávají hlasem v appce → názvy bývají ve 2. pádu („brambor“, „vajec“) nebo nepřesné. Pročisti je:
 `pantry-set <id> name="brambory" product_key="brambory"` (stejné klíče jako v historii cen).
 
@@ -112,7 +129,8 @@ Nikdy nespoléhej na jediný zdroj – při ostrém nákupu měly některé věc
    Brandýs n. L. (ceny se liší podle prodejny). **Lidl**: lidl.cz (celostátní ceny; pozor, některé akce jsou jen s Lidl Plus –
    napiš to do `deal_note`). Albert, Billa, Penny, Tesco, Globus, COOP – jejich letákové stránky.
 4. **Drogerie** (když `stock_up` nebo je drogerie potřeba): dm.cz, rossmann.cz, teta.cz (+ drogerie v Lidlu/Kauflandu, často levnější).
-5. Běžné ceny pro porovnání: Rohlík, Košík (+ naše `price_history`).
+5. **Rohlík.cz a Košík.cz** – samostatné obchody s rozvozem (když jsou v `stores`) a zároveň reference běžné ceny
+   (+ naše `price_history`).
 
 Když se cena mezi zdroji liší, ber tu z oficiálního webu, do `deal_note` napiš „ověř cenu“ a do historie ulož obě (různé `source`).
 Zaměř se na suroviny, které dávají smysl pro vaření: zelenina, ovoce, maso, ryby, mléčné, luštěniny, obiloviny, těstoviny, konzervy, mražené.
@@ -203,8 +221,12 @@ mražené) i **drogerie** podle `settings.appliances`:
 `mycka` → tablety, sůl, leštidlo · `pracka` → prací prášek/gel, aviváž, odvápňovač · `susicka` → vonné ubrousky do sušičky ·
 `kavovar` → káva, odvápňovač · `plenky` → plenky (velikost pro 1 rok), vlhčené ubrousky · `drogerie` → toaletní papír, mýdla,
 šampony, zubní pasty · `uklid` → saponát, čisticí prostředky, pytle.
-Pravidla: jen verdikt `super` (nebo `dobra` u drahých věcí, kde je úspora ≥ 50 Kč), jen co běžně používají, množství
-na **1–3 měsíce**, max. ~5 položek. `deal_note: "zásoba – …"` (proč se vyplatí, např. „nejlevněji za 6 měsíců, vydrží 2 roky“),
+Pravidla: jen verdikt `super` (nebo `dobra` u drahých věcí, kde je úspora ≥ 50 Kč), jen co běžně používají.
+**Počet položek ani množství neomezuj** – rozhoduje úspora. Když je sleva opravdu velká a věc vydrží (toaletní papír,
+prací prášek, tablety do myčky, rýže, olej…), klidně navrhni velké množství – tolik, kolik spotřebují do doby, než
+bývá zase podobná akce (podle `price_history` / historie na kupi.cz), u nekazících se věcí i na půl roku.
+Hlídej jen trvanlivost (datum spotřeby musí vydržet do spotřebování) a rozumné místo doma.
+V `deal_note` uveď celkovou úsporu proti běžné ceně (např. „zásoba – 4× 16 rolí, ušetří 210 Kč, nejlevněji za 6 měsíců“). `deal_note: "zásoba – …"` (proč se vyplatí, např. „nejlevněji za 6 měsíců, vydrží 2 roky“),
 `for_recipes: ["Zásoba"]`, `aisle: "drogerie"` u drogerie. Drogerii řaď do drogerie (dm/Rossmann/Teta) jen když tam
 nakupují a úspora dává smysl – jinak do Lidlu/Kauflandu.
 

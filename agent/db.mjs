@@ -25,12 +25,13 @@ const URL_ = (process.env.SUPABASE_URL || '').replace(/\/$/, '');
 const KEY = process.env.SUPABASE_KEY || '';
 
 const STORES = ['lidl', 'kaufland', 'albert', 'billa', 'penny', 'tesco', 'globus', 'norma', 'coop', 'delmart',
-  'dm', 'rossmann', 'teta', 'kdekoli'];
+  'dm', 'rossmann', 'teta', 'rohlik', 'kosik', 'kdekoli'];
 const CATEGORIES = ['lusteniny', 'testoviny', 'ryba', 'drubez', 'maso', 'vegetarianske', 'polevka', 'obiloviny'];
 const CUISINES = ['ceska', 'francouzska', 'italska', 'asijska', 'jina'];
 const VERDICTS = ['super', 'dobra', 'mala', 'fiktivni', 'bez_akce'];
 const STORE_LABEL = { kaufland: 'Kaufland', lidl: 'Lidl', billa: 'Billa', norma: 'Norma', albert: 'Albert', penny: 'Penny',
-  tesco: 'Tesco', globus: 'Globus', coop: 'COOP', delmart: 'Delmart', dm: 'dm', rossmann: 'Rossmann', teta: 'Teta', kdekoli: 'Kdekoli' };
+  tesco: 'Tesco', globus: 'Globus', coop: 'COOP', delmart: 'Delmart', dm: 'dm', rossmann: 'Rossmann', teta: 'Teta',
+  rohlik: 'Rohlík.cz', kosik: 'Košík.cz', kdekoli: 'Kdekoli' };
 const DEFAULT_SETTINGS = {
   stores: ['lidl', 'kaufland', 'billa', 'norma', 'dm', 'rossmann', 'teta'],
   appliances: ['mycka', 'pracka', 'susicka', 'kavovar', 'plenky', 'drogerie', 'uklid'],
@@ -166,6 +167,7 @@ const cmds = {
   prices <hledaný text>         historie cen produktu
   whatsapp                      text aktivního seznamu pro WhatsApp
   settings                      nastavení domácnosti z appky (obchody, spotřebiče, cukr, výchozí režim)
+  settings-local <soubor.json>  uloží zjištěné prodejny/rozvoz k adrese {address, branches:{…}, delivery:{…}}
   pantry                        zásoby doma (z appky – hlasem/ručně), seřazené podle data spotřeby
   pantry-set <id> pole=hodnota ...   úprava zásoby (např. product_key, name, amount, unit)
   pantry-add <soubor.json>      přidá zásoby [{name, amount, unit, location, expires_on, bought_on, product_key}]
@@ -343,6 +345,17 @@ const cmds = {
   async settings() {
     const rows = await get('settings?key=eq.household&select=value,updated_at');
     out({ ...DEFAULT_SETTINGS, ...(rows[0]?.value || {}), _updated_at: rows[0]?.updated_at || null, _default: !rows.length });
+  },
+
+  async 'settings-local'(file) {
+    const local = readJson(file);
+    if (!local.address) die('settings-local: chybí address (pro jakou adresu to platí)');
+    local.checked_at ??= today();
+    const rows = await get('settings?key=eq.household&select=value');
+    const value = { ...DEFAULT_SETTINGS, ...(rows[0]?.value || {}), local };
+    if (rows.length) await patch('settings?key=eq.household', { value, updated_at: new Date().toISOString() });
+    else await post('settings', { key: 'household', value });
+    console.log('uloženo: prodejny ' + Object.keys(local.branches || {}).join(', ') + ' · rozvoz ' + JSON.stringify(local.delivery || {}));
   },
 
   async pantry() {

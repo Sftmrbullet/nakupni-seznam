@@ -59,6 +59,10 @@
       "dm": "https://www.dm.cz/",
       "rossmann": "https://www.rossmann.cz/",
       "teta": "https://www.tetadrogerie.cz/"
+    },
+    "online": {
+      "rohlik": "https://www.rohlik.cz/ (akce týdne, rozvoz podle adresy)",
+      "kosik": "https://www.kosik.cz/ (slevy, rozvoz podle adresy)"
     }
   },
   "trzni_reference": [

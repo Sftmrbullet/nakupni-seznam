@@ -17,6 +17,8 @@ const STORES = {
   dm: { label: 'dm', color: '#1d3e8a', drog: true },
   rossmann: { label: 'Rossmann', color: '#c8102e', drog: true },
   teta: { label: 'Teta', color: '#e5007d', drog: true },
+  rohlik: { label: 'Rohlík.cz', color: '#6da545', online: true },
+  kosik: { label: 'Košík.cz', color: '#84bd00', online: true },
   kdekoli: { label: 'Kdekoli', color: '#6b7280' },
 };
 const STORE_ORDER = Object.keys(STORES);
@@ -683,12 +685,26 @@ function viewNastaveni() {
 function householdCard() {
   const st = state.settings;
   const box = (name, value, label, on) => `<label class="check-row"><input type="checkbox" name="${name}" value="${value}" ${on ? 'checked' : ''}><span>${label}</span></label>`;
-  const food = STORE_ORDER.filter((s) => s !== 'kdekoli' && !STORES[s].drog);
+  const food = STORE_ORDER.filter((s) => s !== 'kdekoli' && !STORES[s].drog && !STORES[s].online);
   const drog = STORE_ORDER.filter((s) => STORES[s].drog);
+  const online = STORE_ORDER.filter((s) => STORES[s].online);
+  const loc = st.local || {};
+  const found = loc.branches ? Object.entries(loc.branches).map(([s, b]) =>
+    `<div class="small"><i class="dot" style="background:${STORES[s]?.color || '#888'}"></i> <b>${esc(STORES[s]?.label || s)}</b> – ${esc(b)}</div>`).join('') : '';
+  const deliv = loc.delivery ? Object.entries(loc.delivery).map(([s, ok]) => `${esc(STORES[s]?.label || s)} ${ok ? '✅' : '❌'}`).join(' · ') : '';
   return `<form class="card" data-form="household" id="hh-form">
     <h2>Naše domácnost <span class="muted small">sdílené pro celou rodinu</span></h2>
+    <label class="lbl" for="hh-addr">Adresa (stačí obec a ulice)</label>
+    <input id="hh-addr" name="address" value="${esc(st.address || '')}" placeholder="např. Masarykovo nám., Brandýs nad Labem" autocomplete="street-address">
+    <div class="small muted">Podle adresy notebook najde nejbližší prodejny (akce a ceny konkrétní pobočky) a ověří, kam vozí rozvoz.
+      Adresa je jen v databázi, ne na webu.</div>
+    ${found || deliv ? `<div class="found mt">${found}${deliv ? `<div class="small mt">Rozvoz: ${deliv}</div>` : ''}
+      ${loc.checked_at ? `<div class="small muted">ověřeno ${dateCz(loc.checked_at)}${loc.address && loc.address !== st.address ? ' (pro jinou adresu – při příštím běhu se ověří znovu)' : ''}</div>` : ''}</div>`
+      : st.address ? '<div class="small muted mt">Prodejny a rozvoz notebook dohledá při příštím zpracování.</div>' : ''}
     <div class="lbl">Kde nakupujeme – potraviny</div>
     <div class="grid2">${food.map((s) => box('stores', s, `<i class="dot" style="background:${STORES[s].color}"></i> ${esc(STORES[s].label)}`, st.stores.includes(s))).join('')}</div>
+    <div class="lbl">Online s dovozem</div>
+    <div class="grid2">${online.map((s) => box('stores', s, `<i class="dot" style="background:${STORES[s].color}"></i> ${esc(STORES[s].label)}`, st.stores.includes(s))).join('')}</div>
     <div class="lbl">Drogerie</div>
     <div class="grid2">${drog.map((s) => box('stores', s, `<i class="dot" style="background:${STORES[s].color}"></i> ${esc(STORES[s].label)}`, st.stores.includes(s))).join('')}</div>
     <div class="lbl">Co doma používáme (hlídat akce na spotřební zboží)</div>
@@ -890,6 +906,7 @@ const forms = {
     const on = (n) => !!f.querySelector(`input[name="${n}"]:checked`);
     const value = {
       ...state.settings,
+      address: f.querySelector('#hh-addr').value.trim() || null,
       stores: all('stores'), appliances: all('appliances'),
       breakfast_default: on('breakfast_default'), stock_up_default: on('stock_up_default'),
       default_mode: on('economy') ? 'economy' : 'normal', allow_added_sugar: on('allow_added_sugar'),
