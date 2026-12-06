@@ -524,9 +524,17 @@ const numOf = (w) => (w == null ? null : /^\d/.test(w) ? Number(w.replace(',', '
 function parsePantry(text) {
   const chunks = text.replace(/\s+/g, ' ').split(/[,;\n]|\s+a\s+|\s+a taky\s+|\s+pak\s+/i).map((s) => s.trim()).filter(Boolean);
   const rows = [];
+  // „vyškrtni ze zásob 2 kg hladké mouky a 3 vejce“ → odebrat (platí i pro další položky, dokud nezazní „mám/přidej“)
+  const REMOVE = /\s(vyškrt\p{L}*|škrtn\p{L}*|odeb\p{L}*|odstra\p{L}*|smaž\p{L}*|vyhoď\p{L}*|vyhod\p{L}*|vyhozen\p{L}*|spotřebov\p{L}*|snědl\p{L}*|došl\p{L}*|došel|došla|uber\p{L}*|ubra\p{L}*|zkažen\p{L}*)(\s(ze?|ze zásob|ze seznamu|zásob|zásoby))*\s/u;
+  const ADD = /\s(mám\p{L}*|přidej\p{L}*|přidat|koupil\p{L}*|koupen\p{L}*)\s/u;
+  let removing = false;
   for (const chunk of chunks) {
     let s = ' ' + chunk.toLowerCase() + ' ';
     const row = { note: chunk };
+    let rm = s.match(REMOVE);
+    if (rm) { removing = true; s = s.replace(rm[0], ' ').replace(/\s(ze zásob|zásob|ze|z)\s/u, ' '); }
+    else if ((rm = s.match(ADD))) { removing = false; s = s.replace(rm[0], ' '); }
+    if (removing) row.remove = true;
     // datum spotřeby
     let m = s.match(/(?:do|spotřeb\p{L}*(?: do)?|trvanlivost\p{L}*(?: do)?|datum spotřeby|exspirace|expirace)\s+(\d{1,2})\.\s*(\d{1,2})\.?(?:\s*(\d{2,4}))?/u);
     if (m) { row.expires_on = isoDate(+m[1], +m[2], m[3] && +m[3]); s = s.replace(m[0], ' '); }
@@ -562,14 +570,34 @@ function parsePantry(text) {
   return rows;
 }
 
+// najde položku v zásobách podle (nepřesného) názvu: „hladké mouky“ ~ „hladká mouka“
+const stem = (w) => w.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').slice(0, Math.max(3, Math.min(5, w.length - 1)));
+function findPantry(name) {
+  const want = name.split(/\s+/).filter((w) => w.length > 1).map(stem);
+  let best = null, score = 0;
+  for (const p of state.pantry) {
+    const have = p.name.split(/\s+/).map(stem);
+    const sc = want.filter((w) => have.includes(w)).length / Math.max(want.length, have.length);
+    if (sc > score) { score = sc; best = p; }
+  }
+  return score >= 0.5 ? best : null;
+}
+const toBase = (a, u) => ({ kg: [a * 1000, 'g'], dkg: [a * 10, 'g'], g: [a, 'g'], l: [a * 1000, 'ml'], dl: [a * 100, 'ml'], ml: [a, 'ml'] }[u] || [a, u]);
+
 const pantryLine = (p) => [p.amount != null ? `${String(p.amount).replace('.', ',')} ${p.unit || ''}`.trim() : '',
   p.location || '', p.bought_on ? `koupeno ${dateCz(p.bought_on)}` : '', p.expires_on ? `spotřebovat do ${dateCz(p.expires_on)}` : '']
   .filter(Boolean).join(' · ');
 
 function viewDoma() {
   const speech = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
-  const draft = ui.pantryDraft.map((p, i) => `<div class="req row between">
-      <div><b>${esc(p.name)}</b><div class="small muted">${esc(pantryLine(p))}${p.amount == null ? ' <span class="tag hot">chybí množství</span>' : ''}${!p.expires_on ? ' · bez data spotřeby' : ''}</div></div>
+  const draft = ui.pantryDraft.map((p, i) => p.remove
+    ? `<div class="req row between">
+      <div><b>➖ Vyškrtnout: ${esc(p.name)}</b><div class="small muted">${p.amount != null ? esc(pantryLine(p)) : 'celé'}${(() => {
+        const hit = findPantry(p.name); return hit ? ` · máte: ${esc(hit.name)}${hit.amount != null ? ` ${esc(String(hit.amount).replace('.', ','))} ${esc(hit.unit || '')}` : ''}` : ' · <span class="tag hot">v zásobách nenalezeno</span>';
+      })()}</div></div>
+      <button class="icon-btn" data-action="draft-del" data-i="${i}" aria-label="Odebrat">✕</button></div>`
+    : `<div class="req row between">
+      <div><b>➕ ${esc(p.name)}</b><div class="small muted">${esc(pantryLine(p))}${p.amount == null ? ' <span class="tag hot">chybí množství</span>' : ''}${!p.expires_on ? ' · bez data spotřeby' : ''}</div></div>
       <button class="icon-btn" data-action="draft-del" data-i="${i}" aria-label="Odebrat">✕</button></div>`).join('');
   const today = todayIso();
   const soon = isoDays(3);
@@ -583,7 +611,7 @@ function viewDoma() {
           p.expires_on ? `<span class="tag ${cls ? 'hot' : ''}">${cls === 'expired' ? 'prošlé ' : 'do '}${dateCz(p.expires_on)}</span>` : '',
           p.bought_on ? `<span class="note">koupeno ${dateCz(p.bought_on)}</span>` : ''].join('')}</div>
       </div>
-      <button class="btn ghost sm" data-action="pantry-del" data-id="${p.id}" aria-label="Spotřebováno">Snědeno</button>
+      <button class="btn ghost sm" data-action="pantry-del" data-id="${p.id}" aria-label="Vyškrtnout ze zásob">✕ Vyškrtnout</button>
     </div>`;
   }).join('');
   const expiring = state.pantry.filter((p) => p.expires_on && p.expires_on <= soon).length;
@@ -599,7 +627,8 @@ function viewDoma() {
       ${speech ? `<button type="button" class="btn ghost" data-action="dictate" id="pt-mic">🎤 Diktovat</button>` : ''}
       <button class="btn primary" type="submit" style="flex:1">Zpracovat</button>
     </div>
-    <p class="small muted">${speech ? 'Mezi položkami řekni „a“ nebo udělej čárku.' : 'Tip: použij mikrofon na klávesnici telefonu.'} Umí množství (2 kg, půl kila, 3 kusy), „do 12. 12.“ / „do 12. prosince“ a stáří („koupené včera“, „před 3 dny“, „minulý týden“).</p>
+    <p class="small muted">${speech ? 'Mezi položkami řekni „a“ nebo udělej čárku.' : 'Tip: použij mikrofon na klávesnici telefonu.'} Umí množství (2 kg, půl kila, 3 kusy), „do 12. 12.“ / „do 12. prosince“ a stáří („koupené včera“, „před 3 dny“, „minulý týden“).
+      Odebrat: „vyškrtni ze zásob 2 kg hladké mouky“, „vyhoď rýži“, „došlo mléko“.</p>
   </form>
   <form class="card" data-form="pantry-photo">
     <h2>📷 Vyfotit zásoby</h2>
@@ -614,7 +643,7 @@ function viewDoma() {
     ${photos}
   </form>
   ${draft ? `<div class="card"><h2>Ke kontrole</h2>${draft}
-    <button class="btn primary block" data-action="draft-save">Uložit ${ui.pantryDraft.length} ${ui.pantryDraft.length === 1 ? 'položku' : ui.pantryDraft.length < 5 ? 'položky' : 'položek'}</button></div>` : ''}
+    <button class="btn primary block" data-action="draft-save">Potvrdit (${ui.pantryDraft.length})</button></div>` : ''}
   <section class="store">
     <h2 style="padding:0 .6rem">🏠 Zásoby <span class="muted">${state.pantry.length}${expiring ? ` · ⚠️ ${expiring} brzy projde` : ''}</span></h2>
     ${list || '<div class="muted pad">Zatím nic. Nadiktuj, co máte doma.</div>'}
@@ -832,12 +861,31 @@ const actions = {
   },
   'draft-del'(el) { ui.pantryDraft.splice(Number(el.dataset.i), 1); render(); },
   async 'draft-save'() {
-    const rows = ui.pantryDraft.map((p) => ({ ...p, created_by: me() || null }));
-    await backend.addPantry(rows);
+    const add = ui.pantryDraft.filter((p) => !p.remove).map(({ remove, ...p }) => ({ ...p, created_by: me() || null }));
+    let removed = 0; const missing = [];
+    for (const p of ui.pantryDraft.filter((x) => x.remove)) {
+      const hit = findPantry(p.name);
+      if (!hit) { missing.push(p.name); continue; }
+      const [have, hu] = hit.amount != null ? toBase(Number(hit.amount), hit.unit) : [null];
+      const [take, tu] = p.amount != null ? toBase(p.amount, p.unit) : [null];
+      if (have != null && take != null && hu === tu && take < have) {
+        const left = have - take;
+        // zpět do původní jednotky
+        const f = { kg: 1000, dkg: 10, l: 1000, dl: 100 }[hit.unit] || 1;
+        await backend.updatePantry(hit.id, { amount: Math.round((left / f) * 1000) / 1000 });
+      } else await backend.deletePantry(hit.id);
+      state.pantry = state.pantry.filter((x) => x.id !== hit.id || take < have);
+      removed++;
+    }
+    if (add.length) await backend.addPantry(add);
     ui.pantryDraft = [];
-    toast('Uloženo do zásob ✓'); await refresh();
+    toast([add.length ? `přidáno ${add.length}` : '', removed ? `vyškrtnuto ${removed}` : '',
+      missing.length ? `nenalezeno: ${missing.join(', ')}` : ''].filter(Boolean).join(' · ') || 'Hotovo', 4000);
+    await refresh();
   },
   async 'pantry-del'(el) {
+    const p = state.pantry.find((x) => x.id === el.dataset.id);
+    if (!p || !confirm(`Vyškrtnout ze zásob: ${p.name}? (snědeno, vyhozeno…)`)) return;
     state.pantry = state.pantry.filter((p) => p.id !== el.dataset.id); render();
     await backend.deletePantry(el.dataset.id);
   },
