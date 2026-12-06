@@ -106,7 +106,10 @@ async function loadData() {
       backend.getRecipes().then((x) => (state.recipes = x)),
       backend.getSettings().then((x) => (state.settings = { ...DEFAULT_SETTINGS, ...x })),
     ];
-    if (r.name === 'doma') jobs.push(backend.getPantry().then((x) => (state.pantry = x)));
+    if (r.name === 'doma') {
+      jobs.push(backend.getPantry().then((x) => (state.pantry = x)));
+      jobs.push(backend.getInbox().then((x) => (state.inbox = x)));
+    }
     if ((r.name === 'recept' || r.name === 'upravit') && r.arg) {
       jobs.push(backend.getRecipe(r.arg).then((x) => (state.recipe = x)));
       jobs.push(backend.getRecipeVersions(r.arg).then((x) => (state.versions = x)).catch(() => (state.versions = [])));
@@ -566,7 +569,7 @@ const pantryLine = (p) => [p.amount != null ? `${String(p.amount).replace('.', '
 function viewDoma() {
   const speech = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
   const draft = ui.pantryDraft.map((p, i) => `<div class="req row between">
-      <div><b>${esc(p.name)}</b><div class="small muted">${esc(pantryLine(p)) || 'bez množství'}</div></div>
+      <div><b>${esc(p.name)}</b><div class="small muted">${esc(pantryLine(p))}${p.amount == null ? ' <span class="tag hot">chybí množství</span>' : ''}${!p.expires_on ? ' · bez data spotřeby' : ''}</div></div>
       <button class="icon-btn" data-action="draft-del" data-i="${i}" aria-label="Odebrat">✕</button></div>`).join('');
   const today = todayIso();
   const soon = isoDays(3);
@@ -574,8 +577,9 @@ function viewDoma() {
     const cls = p.expires_on && p.expires_on < today ? 'expired' : p.expires_on && p.expires_on <= soon ? 'soon' : '';
     return `<div class="item pantry ${cls}">
       <div class="item-main link" data-action="pantry-edit" data-id="${p.id}">
-        <div class="item-name">${esc(p.name)}${p.amount != null ? ` <span class="qty">${esc(String(p.amount).replace('.', ','))} ${esc(p.unit || '')}</span>` : ''}</div>
-        <div class="item-sub">${[p.location ? `<span class="tag">${esc(p.location)}</span>` : '',
+        <div class="item-name">${esc(p.name)} <span class="qty">${p.amount != null ? `${esc(String(p.amount).replace('.', ','))} ${esc(p.unit || '')}` : ''}</span></div>
+        <div class="item-sub">${[p.amount == null ? '<span class="tag hot">kolik? klepni</span>' : '',
+          p.location ? `<span class="tag">${esc(p.location)}</span>` : '',
           p.expires_on ? `<span class="tag ${cls ? 'hot' : ''}">${cls === 'expired' ? 'prošlé ' : 'do '}${dateCz(p.expires_on)}</span>` : '',
           p.bought_on ? `<span class="note">koupeno ${dateCz(p.bought_on)}</span>` : ''].join('')}</div>
       </div>
@@ -583,6 +587,8 @@ function viewDoma() {
     </div>`;
   }).join('');
   const expiring = state.pantry.filter((p) => p.expires_on && p.expires_on <= soon).length;
+  const photos = state.inbox.filter((x) => x.purpose === 'pantry' && (x.status !== 'done' || Date.now() - new Date(x.created_at) < 864e5))
+    .map((x) => `<div class="req small">📷 ${esc(x.file_name || 'fotka')} · ${REQ_STATUS[x.status] || x.status}${x.message ? ` <span class="muted">· ${esc(x.message)}</span>` : ''}</div>`).join('');
   return `
   <h1 class="page">Doma</h1>
   <p class="muted pad-x">Co máte doma. Notebook podle toho vybírá jídla (ať se nic nezkazí) a nekupuje, co už máte.</p>
@@ -594,6 +600,18 @@ function viewDoma() {
       <button class="btn primary" type="submit" style="flex:1">Zpracovat</button>
     </div>
     <p class="small muted">${speech ? 'Mezi položkami řekni „a“ nebo udělej čárku.' : 'Tip: použij mikrofon na klávesnici telefonu.'} Umí množství (2 kg, půl kila, 3 kusy), „do 12. 12.“ / „do 12. prosince“ a stáří („koupené včera“, „před 3 dny“, „minulý týden“).</p>
+  </form>
+  <form class="card" data-form="pantry-photo">
+    <h2>📷 Vyfotit zásoby</h2>
+    <label class="file-drop">
+      <input id="pt-file" type="file" accept="image/*" capture="environment" multiple>
+      <span>Vyfotit lednici, spíž nebo nákup</span>
+    </label>
+    <div id="pt-file-list" class="small muted"></div>
+    <button class="btn primary block" type="submit">Nahrát fotky</button>
+    <p class="small muted">Notebook z fotky přečte, co to je, kolik toho je a datum spotřeby (když je vidět – vyfoť ho zblízka).
+      Co nepozná, doplníš klepnutím na položku.</p>
+    ${photos}
   </form>
   ${draft ? `<div class="card"><h2>Ke kontrole</h2>${draft}
     <button class="btn primary block" data-action="draft-save">Uložit ${ui.pantryDraft.length} ${ui.pantryDraft.length === 1 ? 'položku' : ui.pantryDraft.length < 5 ? 'položky' : 'položek'}</button></div>` : ''}
@@ -608,7 +626,7 @@ function viewDoma() {
 // ---------------------------------------------------------------------------
 function viewPridat() {
   const pf = ui.prefill || {};
-  const inbox = state.inbox.map((x) => `<div class="req">
+  const inbox = state.inbox.filter((x) => x.purpose !== 'pantry').map((x) => `<div class="req">
       <div>${INBOX_KIND[x.kind] || x.kind} · <span class="muted">${esc(x.file_name || x.url || (x.text || '').slice(0, 60))}</span></div>
       <div class="small">${REQ_STATUS[x.status] || x.status} <span class="muted">· ${dateTimeCz(x.created_at)}</span>
       ${x.result_recipe_id ? ` · <a href="#/recept/${x.result_recipe_id}">recept ›</a>` : ''}</div>
@@ -831,8 +849,16 @@ const actions = {
     const m = v.trim().match(/^(\d+(?:[.,]\d+)?)\s*(.*)$/);
     if (!m) return toast('Zadej číslo, např. 500 g');
     const amount = Number(m[1].replace(',', '.'));
-    if (amount === 0) { await backend.deletePantry(p.id); }
-    else await backend.updatePantry(p.id, { amount, unit: m[2].trim() || p.unit || null });
+    if (amount === 0) { await backend.deletePantry(p.id); return refresh(); }
+    const curExp = p.expires_on ? `${+p.expires_on.slice(8, 10)}. ${+p.expires_on.slice(5, 7)}. ${p.expires_on.slice(0, 4)}` : '';
+    const e = prompt(`${p.name} – datum spotřeby? (např. „12. 12.“; prázdné = bez data)`, curExp);
+    const patch = { amount, unit: m[2].trim() || p.unit || null };
+    if (e != null) {
+      const d = e.trim().match(/^(\d{1,2})\.\s*(\d{1,2})\.?\s*(\d{2,4})?$/);
+      if (e.trim() && !d) toast('Datum jsem nepochopil – nechávám původní');
+      else patch.expires_on = d ? isoDate(+d[1], +d[2], d[3] && +d[3]) : null;
+    }
+    await backend.updatePantry(p.id, patch);
     await refresh();
   },
   async disconnect() {
@@ -931,6 +957,17 @@ const forms = {
     toast('Recept uložen ✓');
     go('recept/' + r.id);
   },
+  async 'pantry-photo'() {
+    const input = document.getElementById('pt-file');
+    const files = [...input.files];
+    if (!files.length) return toast('Vyfoť nebo vyber fotku');
+    toast(`Nahrávám ${files.length}…`, 10000);
+    try {
+      for (const f of files) await backend.addInbox({ kind: 'image', purpose: 'pantry', created_by: me() || null }, await compressImage(f));
+      input.value = '';
+      await refresh(); toast('Nahráno ✓ Notebook položky doplní do zásob.');
+    } catch (e) { toast('Nahrání selhalo: ' + e.message, 5000); }
+  },
   async 'pantry-parse'() {
     const t = document.getElementById('pt-text');
     const rows = parsePantry(t.value);
@@ -976,8 +1013,8 @@ document.addEventListener('input', (e) => {
   if (e.target.dataset.input === 'recipe-search') { ui.recipeSearch = e.target.value; render(); }
 });
 document.addEventListener('change', (e) => {
-  if (e.target.id === 'ad-file') {
-    document.getElementById('ad-file-list').textContent = [...e.target.files].map((f) => f.name).join(', ');
+  if (e.target.id === 'ad-file' || e.target.id === 'pt-file') {
+    document.getElementById(e.target.id + '-list').textContent = [...e.target.files].map((f) => f.name).join(', ');
   }
 });
 

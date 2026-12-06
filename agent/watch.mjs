@@ -32,7 +32,7 @@ const once = process.argv.includes('--once');
 if (!URL_ || !KEY) { console.error('Chybí SUPABASE_URL / SUPABASE_KEY v agent/.env'); process.exit(1); }
 
 const PROMPT = `Zpracuj appku Nákupní seznam podle CLAUDE.md:
-- zpracuj všechny nové položky ve schránce receptů,
+- zpracuj všechny nové položky ve schránce (recepty i fotky zásob s purpose "pantry"),
 - pokud je čekající požadavek na plán, projdi aktuální letáky, ověř slevy, navrhni 3–5 nových receptů
   a publikuj jídelníček + nákupní seznam.
 Pracuješ bez dozoru – na nic se neptej, rozhodni rozumně sám a vše zapiš do appky.`;

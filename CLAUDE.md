@@ -61,12 +61,18 @@ prodejnu na kaufland.cz; Albert, Billa, Penny mají také výběr prodejny/regio
 Košík „Slevy“) a jsou i referencí běžné ceny. Doprava: zohledni poplatek / minimální objednávku – online obchod
 použij, jen když se to celkově vyplatí, nebo na věci, které jinde nekoupí; poplatek napiš do `summary`.
 
+**Fotky zásob**: položky ve schránce s `purpose: "pantry"` nejsou recepty. Stáhni fotku (`download`), rozpoznej každou
+věc a ulož `pantry-add agent/tmp/pantry.json` – u každé položky musí být **co to je** (`name`, `product_key`),
+**kolik** (`amount` + `unit`; odhadni z balení/počtu kusů, např. „mléko 1 l“, „3 ks“) a **datum spotřeby**
+(`expires_on`), jen když je na fotce čitelné – nikdy si ho nevymýšlej. Pak `inbox-status <id> done - "Přidáno N položek"`.
+Nečitelná fotka → `inbox-status <id> error - "Důvod česky"`.
+
 Zásoby zadávají hlasem v appce → názvy bývají ve 2. pádu („brambor“, „vajec“) nebo nepřesné. Pročisti je:
 `pantry-set <id> name="brambory" product_key="brambory"` (stejné klíče jako v historii cen).
 
 ## 2. Zpracuj schránku receptů
 
-`node agent/db.mjs inbox` – každá položka je jedno z:
+`node agent/db.mjs inbox` – položky s `purpose: "pantry"` jsou fotky zásob (viz krok 1 → Fotky zásob), ostatní jsou recepty, každý je jedno z:
 - `text` – vložený text receptu
 - `url` – odkaz (Instagram, web). **Instagram** otevři v Chromu (přihlášený uživatel) a přečti popisek/carousel, případně titulky videa. Web načti přes WebFetch.
 - `image` / `pdf` – stáhni `node agent/db.mjs download <file_path>` a přečti (Read tool umí obrázky i PDF).
@@ -183,6 +189,8 @@ Jako výjimku smíš použít čerstvý návrh (suggested), pokud se výrazně h
 9. **Zásoby doma** (`pantry`): přednostně vyber recepty, které spotřebují, co mají doma – hlavně to, co **brzy projde**
    (`expires_on` do 5 dnů) nebo je **staré** (zelenina/maso koupené před > 4 dny). Do `why` napiš „využije doma: …“.
    Co mají doma v dostatečném množství, **na seznam nedávej**; když jen část, dokup rozdíl. Prošlé věci nepočítej.
+   **Položky bez `expires_on`** nepočítej podle data spotřeby (nespěchají) – jen víš, že jsou doma, a nekupuješ je znovu.
+   Bez `amount` = množství neznámé → ber jako „něco je doma“, na seznam to dej s `check_home: true`.
 10. **Režim**:
     - `normal` – šetři, ale vybírej nejlepší poměr cena/výkon: kvalita, živiny, vláknina, pestrost, rozumné množství.
       Značkové/kvalitnější věci jsou OK, když je rozdíl malý.
