@@ -2,3 +2,4 @@ agent/.env
 agent/tmp/
 node_modules/
 .DS_Store
+nakupni-seznam-notebook.zip

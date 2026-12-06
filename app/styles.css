@@ -165,3 +165,5 @@ table.nutri { width: 100%; border-collapse: collapse; font-size: .92rem; }
 .item.pantry.soon .item-name { color: var(--hot); }
 .item.pantry.expired .item-name { color: var(--hot); text-decoration: line-through; }
 .plan-head h1 { font-size: 1.15rem; }
+.block-link { display: block; text-decoration: none; font-weight: 600; font-size: .92rem; }
+.warn-card { border: 2px solid var(--hot); }

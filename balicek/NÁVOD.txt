@@ -1,0 +1,30 @@
+﻿NÁKUPNÍ SEZNAM – PŘESUN NA NOTEBOOK
+===================================
+
+1. Rozbal tento ZIP kamkoli (třeba na Plochu).
+2. Dvakrát klikni na SPUSTIT.cmd.
+   (Když Windows napíše „Systém Windows ochránil počítač“, klikni na
+   „Další informace“ → „Přesto spustit“.)
+3. Postupuj podle okna. Zeptá se na:
+   - anon klíč ze Supabase – najdeš ho na starém PC v souboru
+     C:\nakupni-seznam\agent\.env (řádek SUPABASE_KEY=…),
+     nebo na supabase.com → projekt nakupni-seznam → Project Settings → API,
+   - přihlášení do Claude Code (otevře prohlížeč; pak napiš /exit),
+   - zastavení hlídače na starém PC (zavřít jeho okno),
+   - jestli má notebook na nabíječce neusínat.
+4. Hotovo. Hlídač se pak spouští sám po každém přihlášení do Windows
+   (okno „node“ nezavírej, stačí minimalizovat).
+
+Vyzkoušení: v telefonu zadej nový seznam – do 10 minut se stav změní
+na „⚙️ Zpracovává se“ a seznam se zhruba za 10–20 minut objeví.
+
+Když se něco pokazí, spusť SPUSTIT.cmd znovu – co už je hotové, přeskočí.
+
+Další úpravy appky: otevři na notebooku Claude Code ve složce
+C:\nakupni-seznam (příkaz: cd C:\nakupni-seznam; claude).
+
+Volitelné: aby notebook četl recepty z Instagramu, nainstaluj Chrome,
+rozšíření Claude in Chrome a přihlas se na Instagram.
+
+Pozor: pracovní notebook – ověř, že firemní pravidla dovolují běh
+Claude Code bez potvrzování a práci s rodinnými daty.

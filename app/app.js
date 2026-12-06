@@ -185,6 +185,8 @@ function render() {
   const views = { seznam: viewSeznam, jidla: viewJidla, recepty: viewRecepty, recept: viewRecept, upravit: viewUpravit,
     pridat: viewPridat, doma: viewDoma, nastaveni: viewNastaveni, nakup: viewNakup };
   $view.innerHTML = (state.error ? `<div class="banner warn">Nepodařilo se načíst data: ${esc(state.error)}</div>` : '') +
+    (!backend.isRemote && r.name !== 'nastaveni'
+      ? `<a class="banner warn block-link" href="#/nastaveni">⚠️ Telefon není propojený se společným seznamem – klepni a vlož odkaz ›</a>` : '') +
     (views[r.name] || viewSeznam)(r.arg);
 
   for (const [id, v] of Object.entries(kept)) { const el = document.getElementById(id); if (el) el.value = v; }
@@ -835,6 +837,7 @@ function viewNastaveni() {
   return `
   <button class="back" data-action="back">‹ Zpět</button>
   <h1 class="page">Nastavení</h1>
+  ${!backend.isRemote ? pasteLinkCard() : ''}
   <form class="card" data-form="name">
     <h2>Kdo jsem</h2>
     <input id="st-name" value="${esc(c.name || '')}" placeholder="např. Marek">
@@ -1285,6 +1288,15 @@ const forms = {
   async name() {
     const c = loadConfig(); c.name = document.getElementById('st-name').value.trim(); saveConfig(c); toast('Uloženo');
   },
+  async 'paste-link'() {
+    const cfg = parseSetupLink(document.getElementById('pl-link').value);
+    if (!cfg) return toast('Tohle není propojovací odkaz – zkopíruj celý odkaz z WhatsAppu', 5000);
+    try {
+      await testConnection(cfg.url, cfg.key);
+      const c = loadConfig(); c.url = cfg.url; c.key = cfg.key; saveConfig(c);
+      toast('Propojeno ✓'); setTimeout(() => location.reload(), 600);
+    } catch (e) { toast('Nepodařilo se připojit: ' + e.message, 6000); }
+  },
   async supabase() {
     const url = document.getElementById('st-url').value.trim().replace(/\/$/, '');
     const key = document.getElementById('st-key').value.trim();
@@ -1341,6 +1353,23 @@ document.addEventListener('change', (e) => {
 // ---------------------------------------------------------------------------
 // Start
 // ---------------------------------------------------------------------------
+// iPhone: appka na ploše má jiné úložiště než Safari → propojení z odkazu se nepřenese.
+// Proto jde odkaz do appky i vložit.
+function parseSetupLink(text) {
+  const m = String(text || '').match(/setup=([^\s#&]+)/);
+  if (!m) return null;
+  try { const { url, key } = JSON.parse(atob(decodeURIComponent(m[1]))); return url && key ? { url, key } : null; } catch { return null; }
+}
+function pasteLinkCard() {
+  return `<form class="card warn-card" data-form="paste-link">
+    <h2>🔗 Propojit s rodinou</h2>
+    <p class="small">Tento telefon zatím není propojený se společným seznamem (vpravo nahoře „lokální“).
+      Ve WhatsAppu podrž prst na odkazu, který ti přišel → <b>Kopírovat</b>, a vlož ho sem:</p>
+    <textarea id="pl-link" rows="3" placeholder="https://sftmrbullet.github.io/nakupni-seznam/app/#setup=…" required></textarea>
+    <button class="btn primary block" type="submit">Propojit</button>
+  </form>`;
+}
+
 function handleIncoming() {
   // propojovací odkaz #setup=...
   if (location.hash.startsWith('#setup=')) {
