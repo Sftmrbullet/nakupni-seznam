@@ -57,14 +57,6 @@ const thisYear = () => new Date().getFullYear();
 const ageOf = (m) => (m.birth_year ? thisYear() - m.birth_year : null);
 const ageGroup = (a) => (a == null ? '🙂' : a < 3 ? '👶' : a < 7 ? '🧒' : a < 15 ? '🧑‍🎓' : a < 70 ? '🧑' : '🧓');
 const GENDERS = { zena: 'Žena / dívka', muz: 'Muž / chlapec' };
-const avatarOf = (m) => {
-  const a = ageOf(m); const g = m.gender;
-  if (a == null) return g === 'zena' ? '👩' : g === 'muz' ? '👨' : '🙂';
-  if (a < 3) return '👶';
-  if (a < 15) return g === 'zena' ? '👧' : g === 'muz' ? '👦' : '🧒';
-  if (a < 70) return g === 'zena' ? '👩' : g === 'muz' ? '👨' : '🧑';
-  return g === 'zena' ? '👵' : g === 'muz' ? '👴' : '🧓';
-};
 const isMe = (m) => !!m?.id && loadConfig().memberId === m.id;
 const ageText = (a) => (a == null ? '' : a === 0 ? 'do 1 roku' : a === 1 ? '1 rok' : a < 5 ? `${a} roky` : `${a} let`);
 const needsFor = (a, g) => Object.entries(NEEDS).filter(([k, n]) => a != null && a >= n.min && a <= n.max && !(k === 'tehotenstvi' && g === 'muz'));
@@ -888,6 +880,104 @@ function viewNastaveni() {
 const chipBox = (name, value, label, on) =>
   `<label class="chip toggle"><input type="checkbox" name="${name}" value="${value}" ${on ? 'checked' : ''}>${esc(label)}</label>`;
 
+// --- avatary (skládací obrázek člena rodiny) -------------------------------
+const LOOK = {
+  skin: { svetla: '#f9d9c4', bezova: '#f1c27d', olivova: '#d8a26e', hneda: '#a86b43', tmava: '#6b4428' },
+  hair: { cerna: '#1f1a17', tmhneda: '#4a2e1f', hneda: '#7a4b2a', svhneda: '#a87a4f', blond: '#e6c36a',
+    zrzava: '#c2562b', seda: '#9a9a9a', bila: '#e8e6e1' },
+  eyes: { hnede: '#6b3e1f', oriskove: '#8e6b2f', zelene: '#4f8a4b', modre: '#3f7fc4', sede: '#7c8b96' },
+  bg: { mint: ['#d7efe0', '#2f8f5b'], nebe: ['#d6e8fb', '#3a78c2'], ruzova: ['#fbe0ea', '#d0587e'],
+    slunce: ['#fdf0c7', '#e0a21b'], levandule: ['#e7defa', '#7d5bc4'], broskev: ['#fde2d2', '#e07a4a'] },
+};
+const LOOK_LABELS = {
+  skin: { svetla: 'Světlá', bezova: 'Béžová', olivova: 'Olivová', hneda: 'Hnědá', tmava: 'Tmavá' },
+  hair: { cerna: 'Černé', tmhneda: 'Tmavě hnědé', hneda: 'Hnědé', svhneda: 'Světle hnědé', blond: 'Blond',
+    zrzava: 'Zrzavé', seda: 'Šedé', bila: 'Bílé' },
+  eyes: { hnede: 'Hnědé', oriskove: 'Oříškové', zelene: 'Zelené', modre: 'Modré', sede: 'Šedé' },
+  bg: { mint: 'Mátová', nebe: 'Modrá', ruzova: 'Růžová', slunce: 'Žlutá', levandule: 'Fialová', broskev: 'Oranžová' },
+};
+const HAIR_STYLES = { kratke: 'Krátké', jezek: 'Ježek', kudrny: 'Kudrnaté', mikado: 'Mikádo', dlouhe: 'Dlouhé',
+  culik: 'Culík', copanky: 'Copánky', drdol: 'Drdol', plesaty: 'Pleš', chmyri: 'Chmýří' };
+const BROW = { blond: '#b8923f', bila: '#a8a6a0', seda: '#7d7d7d' };
+
+function defaultLook(m) {
+  const a = ageOf(m); const g = m.gender;
+  const style = a != null && a < 2 ? 'chmyri' : a != null && a < 15 ? (g === 'zena' ? 'copanky' : 'jezek')
+    : g === 'zena' ? 'dlouhe' : 'kratke';
+  const keys = Object.keys(LOOK.bg);
+  const seed = [...String(m.id || m.name || '')].reduce((s, c) => s + c.charCodeAt(0), 0);
+  return { skin: 'svetla', hair: a != null && a >= 70 ? 'seda' : 'hneda', style, eyes: 'hnede',
+    bg: keys[seed % keys.length], glasses: false, beard: false };
+}
+const lookOf = (m) => ({ ...defaultLook(m), ...(m.look || {}) });
+
+function avatarSvg(m, lookOverride) {
+  const L = { ...lookOf(m), ...(lookOverride || {}) };
+  const a = ageOf(m);
+  const skin = LOOK.skin[L.skin] || LOOK.skin.svetla;
+  const hair = LOOK.hair[L.hair] || LOOK.hair.hneda;
+  const brow = BROW[L.hair] || hair;
+  const eye = LOOK.eyes[L.eyes] || LOOK.eyes.hnede;
+  const [bg, shirt] = LOOK.bg[L.bg] || LOOK.bg.mint;
+  const H = (d) => `<path d="${d}" fill="${hair}"/>`;
+  const capShort = 'M16 30C15 17 23 11 32 11C41 11 49 17 48 30C46 23 41 19 32 20C25 20 19 23 16 30Z';
+  const capTight = 'M16 30C15 17 23 12 32 12C41 12 49 17 48 30C46 22 40 19 32 19C24 19 18 22 16 30Z';
+  const fringe = 'M15 34C13 18 22 11 32 11C42 11 51 18 49 34L46 34C46 28 45 25 44 24L20 24C19 25 18 28 18 34Z';
+  let back = '', front = '';
+  switch (L.style) {
+    case 'jezek': front = H('M16 29L17 18L21 20L23 12L27 17L31 9L34 16L38 10L40 17L44 13L45 20L48 19L48 29C45 22 40 20 32 20C24 20 19 22 16 29Z'); break;
+    case 'kudrny': {
+      let c = '';
+      for (let d = 165; d <= 375; d += 21) {
+        const r = (d * Math.PI) / 180;
+        c += `<circle cx="${(32 + 15.5 * Math.cos(r)).toFixed(1)}" cy="${(29 + 15.5 * Math.sin(r)).toFixed(1)}" r="6"/>`;
+      }
+      front = `<g fill="${hair}">${c}</g>` + H(capTight); break;
+    }
+    case 'mikado': back = H('M13 30C13 16 22 10 32 10C42 10 51 16 51 30L51 45L13 45Z'); front = H(fringe); break;
+    case 'dlouhe': back = H('M13 30C13 16 22 10 32 10C42 10 51 16 51 30L52 58L12 58Z');
+      front = H('M16 32C14 18 22 11 32 11C42 11 50 18 48 32C47 25 43 20 36 18C30 22 22 24 16 32Z'); break;
+    case 'culik': back = `<ellipse cx="50" cy="27" rx="5" ry="10" transform="rotate(25 50 27)" fill="${hair}"/>`;
+      front = H(capTight) + `<circle cx="47" cy="19" r="2" fill="${shirt}"/>`; break;
+    case 'copanky': back = `<ellipse cx="13" cy="40" rx="4" ry="9" fill="${hair}"/><ellipse cx="51" cy="40" rx="4" ry="9" fill="${hair}"/>`;
+      front = H(capTight) + `<circle cx="15" cy="32" r="2" fill="${shirt}"/><circle cx="49" cy="32" r="2" fill="${shirt}"/>`; break;
+    case 'drdol': back = `<circle cx="32" cy="9" r="7" fill="${hair}"/>`; front = H(capTight); break;
+    case 'plesaty': front = H('M16 35C15 28 17 24 19.5 23L20 35Z') + H('M48 35C49 28 47 24 44.5 23L44 35Z'); break;
+    case 'chmyri': front = `<path d="M30 15C28 10 34 8 35 12C36 15 32 16 31 13" fill="none" stroke="${hair}" stroke-width="2" stroke-linecap="round"/>`; break;
+    default: front = H(capShort);
+  }
+  const eyes = [26, 38].map((x) => `<circle cx="${x}" cy="31" r="2.6" fill="#fff"/><circle cx="${x}" cy="31.2" r="1.9" fill="${eye}"/><circle cx="${x}" cy="31.2" r="0.9" fill="#1b1b1b"/><circle cx="${x + 0.7}" cy="30.5" r="0.5" fill="#fff"/>`).join('');
+  const brows = `<path d="M22.5 26.5Q26 24.6 29.5 26.5M34.5 26.5Q38 24.6 41.5 26.5" fill="none" stroke="${brow}" stroke-width="1.4" stroke-linecap="round"/>`;
+  const cheeks = a != null && a < 12 ? `<circle cx="21.5" cy="37" r="2.6" fill="#f08a8a" opacity=".35"/><circle cx="42.5" cy="37" r="2.6" fill="#f08a8a" opacity=".35"/>` : '';
+  const beard = L.beard ? `<path d="M17 32C17 44 23 49.5 32 49.5C41 49.5 47 44 47 32L45 32C44 37 40 38.5 32 38.5C24 38.5 20 37 19 32Z" fill="${brow}"/>` : '';
+  const glasses = L.glasses ? `<g fill="none" stroke="#2b2b2b" stroke-width="1.3"><circle cx="26" cy="31" r="4.6"/><circle cx="38" cy="31" r="4.6"/><path d="M30.6 31H33.4M21.4 30.5L17 29.5M42.6 30.5L47 29.5"/></g>` : '';
+  const mouth = `<path d="M27.5 40Q32 43.5 36.5 40" fill="none" stroke="#8a3d2e" stroke-width="1.5" stroke-linecap="round"/>`;
+  return `<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" fill="${bg}"/>${back}
+    <path d="M13 64C13 52 21 47 32 47C43 47 51 52 51 64Z" fill="${shirt}"/>
+    <rect x="28" y="42" width="8" height="8" fill="${skin}"/>
+    <ellipse cx="16.8" cy="33" rx="2.6" ry="3.6" fill="${skin}"/><ellipse cx="47.2" cy="33" rx="2.6" ry="3.6" fill="${skin}"/>
+    <ellipse cx="32" cy="31" rx="15" ry="17" fill="${skin}"/>${cheeks}${beard}${front}${brows}${eyes}${mouth}${glasses}</svg>`;
+}
+
+function lookPicker(m) {
+  const L = lookOf(m);
+  const sw = (k, palette) => Object.entries(palette).map(([v, c]) => `<button type="button" class="swatch ${L[k] === v ? 'on' : ''}"
+      data-action="look" data-k="${k}" data-v="${v}" title="${LOOK_LABELS[k][v]}" aria-label="${LOOK_LABELS[k][v]}"
+      style="background:${Array.isArray(c) ? c[0] : c}"></button>`).join('');
+  const styles = Object.entries(HAIR_STYLES).map(([v, l]) => `<button type="button" class="style-opt ${L.style === v ? 'on' : ''}"
+      data-action="look" data-k="style" data-v="${v}"><span class="avatar sm">${avatarSvg(m, { style: v })}</span><span>${l}</span></button>`).join('');
+  const tog = (k, l) => `<button type="button" class="chip ${L[k] ? 'on' : ''}" data-action="look" data-k="${k}" data-v="${L[k] ? '' : '1'}">${l}</button>`;
+  return `<div class="look">
+    <div class="look-preview"><span class="avatar xl">${avatarSvg(m)}</span></div>
+    <label class="lbl">Účes</label><div class="styles">${styles}</div>
+    <label class="lbl">Barva vlasů</label><div class="swatches">${sw('hair', LOOK.hair)}</div>
+    <label class="lbl">Barva očí</label><div class="swatches">${sw('eyes', LOOK.eyes)}</div>
+    <label class="lbl">Pleť</label><div class="swatches">${sw('skin', LOOK.skin)}</div>
+    <label class="lbl">Pozadí</label><div class="swatches">${sw('bg', LOOK.bg)}</div>
+    <div class="chips wrap mt">${tog('glasses', '👓 Brýle')}${tog('beard', '🧔 Vousy')}</div>
+  </div>`;
+}
+
 function memberSummary(m) {
   const a = ageOf(m);
   const bits = [m.gender === 'zena' ? (a != null && a < 15 ? 'dívka' : 'žena') : m.gender === 'muz' ? (a != null && a < 15 ? 'chlapec' : 'muž') : '',
@@ -908,6 +998,7 @@ function memberForm(m) {
     <label class="lbl" for="mb-gender">Pohlaví</label>
     <select id="mb-gender" name="gender"><option value="">Neuvedeno</option>${Object.entries(GENDERS).map(([k, l]) => `<option value="${k}" ${m.gender === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
     <label class="check-row mt"><input type="checkbox" id="mb-me" ${isMe(m) || m._me ? 'checked' : ''}><span><b>Tohle jsem já</b> <span class="muted">(v tomto telefonu – u odškrtnutých položek uvidí ostatní tvé jméno)</span></span></label>
+    <details class="look-box" ${ui.lookOpen ? 'open' : ''}><summary><span class="avatar">${avatarSvg(m)}</span> <b>Vzhled ikonky</b> <span class="muted small">– účes, vlasy, oči…</span></summary>${lookPicker(m)}</details>
     <label class="lbl" for="mb-diet">Stravování</label>
     <select id="mb-diet" name="diet">${Object.entries(DIETS).map(([k, l]) => `<option value="${k}" ${(m.diet || 'vse') === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
     <label class="lbl">Nesmí / nejí (alergie, intolerance)</label>
@@ -930,7 +1021,7 @@ function familyCard() {
   const editing = ui.member;
   const rows = fam.map((m) => editing && editing.id === m.id ? memberForm(editing) : `
     <div class="member link" data-action="member-edit" data-id="${esc(m.id)}">
-      <span class="avatar">${avatarOf(m)}</span>
+      <span class="avatar">${avatarSvg(m)}</span>
       <div class="item-main"><div class="item-name">${esc(m.name || 'Bez jména')}${isMe(m) ? ' <span class="tag good">já</span>' : ''}</div>
         <div class="small muted">${esc(memberSummary(m)) || 'klepni a doplň věk'}</div></div>
       <span class="muted">›</span>
@@ -1055,7 +1146,12 @@ const actions = {
   'req-place'(el) { actions.place(el); },
   'member-add'() { ui.member = { id: null, diet: 'vse', avoid: [], needs: [] }; render(); },
   'member-edit'(el) { ui.member = JSON.parse(JSON.stringify(state.settings.family.find((m) => m.id === el.dataset.id) || null)); render(); },
-  'member-cancel'() { ui.member = null; render(); },
+  'member-cancel'() { ui.member = null; ui.lookOpen = false; render(); },
+  look(el) {
+    const m = collectMember();
+    m.look = { ...(m.look || {}), [el.dataset.k]: el.dataset.k === 'glasses' || el.dataset.k === 'beard' ? !!el.dataset.v : el.dataset.v };
+    ui.member = m; ui.lookOpen = true; render();
+  },
   async 'member-del'() {
     const m = ui.member; if (!m || !confirm(`Odebrat ${m.name || 'člena'} z rodiny?`)) return;
     await saveSettingsPatch({ family: state.settings.family.filter((x) => x.id !== m.id) });
@@ -1253,6 +1349,7 @@ const forms = {
   async member() {
     clearTimeout(memberTimer);
     const { _me, ...m } = collectMember();
+    if (_me && !m.name && loadConfig().name) m.name = loadConfig().name;
     if (!m.name && m.birth_year == null) return toast('Vyplň aspoň jméno nebo věk');
     if (!m.id) m.id = 'm' + Date.now().toString(36);
     const fam = [...(state.settings.family || [])];
@@ -1263,7 +1360,7 @@ const forms = {
     if (_me) { c.memberId = m.id; if (m.name) c.name = m.name; }
     else if (c.memberId === m.id) delete c.memberId;
     saveConfig(c);
-    ui.member = null; render(); toast('Uloženo ✓');
+    ui.member = null; ui.lookOpen = false; render(); toast('Uloženo ✓');
   },
   async household() {
     const f = document.getElementById('hh-form');
@@ -1316,7 +1413,14 @@ const forms = {
     render();
   },
   async name() {
-    const c = loadConfig(); c.name = document.getElementById('st-name').value.trim(); saveConfig(c); toast('Uloženo');
+    const c = loadConfig(); c.name = document.getElementById('st-name').value.trim(); saveConfig(c);
+    // propojený člen rodiny dostane stejné jméno
+    const fam = state.settings?.family || [];
+    if (c.name && c.memberId && fam.some((m) => m.id === c.memberId && m.name !== c.name)) {
+      await saveSettingsPatch({ family: fam.map((m) => (m.id === c.memberId ? { ...m, name: c.name } : m)) });
+      render();
+    }
+    toast('Uloženo');
   },
   async 'paste-link'() {
     const cfg = parseSetupLink(document.getElementById('pl-link').value);
@@ -1379,6 +1483,10 @@ function updateMemberNeeds() {
   }
 }
 document.addEventListener('change', (e) => {
+  if (e.target.id === 'mb-me' && e.target.checked) {
+    const n = document.getElementById('mb-name'); const my = loadConfig().name;
+    if (n && !n.value.trim() && my) { n.value = my; toast(`Doplněno jméno: ${my}`); }
+  }
   if (e.target.closest('#goals-form')) {
     const goals = [...document.querySelectorAll('#goals-form input:checked')].map((i) => i.value);
     saveSettingsPatch({ diet_goals: goals }).then(() => toast('Uloženo ✓')).catch((err) => toast('Chyba: ' + err.message));
