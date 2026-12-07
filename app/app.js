@@ -1012,6 +1012,12 @@ function viewNastaveni() {
   <button class="back" data-action="back">‹ Zpět</button>
   <h1 class="page">Nastavení</h1>
   ${!backend.isRemote ? pasteLinkCard() : ''}
+  ${backend.isRemote && backend.legacy ? `<div class="card warn-card">
+    <h2>⚠️ Rodiny nejsou aktivní</h2>
+    <p class="small">Appka běží ve starém režimu, proto tu není karta Rodina s pozvánkami.</p>
+    <p class="small muted">Důvod: ${esc(backend.legacyReason || 'neznámý')}</p>
+    <button class="btn primary block" data-action="retry-family">Zkusit znovu</button>
+  </div>` : ''}
   ${familyHomeCard()}
   ${backend.legacy ? `<form class="card" data-form="name">
     <h2>Kdo jsem</h2>
@@ -1042,7 +1048,7 @@ function viewNastaveni() {
     </div>
   </div>` : ''}
   ${!backend.isRemote ? `<div class="card"><button class="btn ghost block" data-action="reset-local">Obnovit ukázková data</button></div>` : ''}
-  <p class="small muted center">Nákupní seznam v2.0</p>`;
+  <p class="small muted center">Nákupní seznam v2.1 · ${backend.isRemote ? (backend.legacy ? 'starý režim' : 'rodiny') : 'lokální'}</p>`;
 }
 
 // --- RODINA A STRAVA --------------------------------------------------------
@@ -1315,6 +1321,7 @@ const actions = {
   'req-place'(el) { actions.place(el); },
   'member-add'() { ui.member = { id: null, diet: 'vse', avoid: [], needs: [] }; render(); },
   'member-edit'(el) { ui.member = JSON.parse(JSON.stringify(state.settings.family.find((m) => m.id === el.dataset.id) || null)); render(); },
+  'retry-family'() { localStorage.removeItem('ns-auth'); location.reload(); },
   async 'share-text'(el) {
     const text = el.dataset.text;
     if (navigator.share) { try { await navigator.share({ text }); } catch {} return; }

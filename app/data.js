@@ -160,6 +160,7 @@ class SupabaseBackend {
       } else if (e.legacy || !cached?.device) {
         console.warn('Režim bez rodin (databáze ještě bez migrace nebo vypnuté anonymní přihlášení):', e.message);
         this.legacy = true;
+        this.legacyReason = String(e.message || e);
       } else throw e;
     }
   }
