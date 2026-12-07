@@ -80,11 +80,11 @@ try {
       Copy-Item $vedle $envCil
       Ok 'zkopírováno .env z balíčku'
     } else {
-      Write-Host 'Potřebuju anon klíč ze Supabase. Najdeš ho:'
-      Write-Host '  a) na starém PC v souboru C:\nakupni-seznam\agent\.env (řádek SUPABASE_KEY=...), nebo'
-      Write-Host '  b) supabase.com -> projekt nakupni-seznam -> Project Settings -> API -> anon public'
-      $key = (Read-Host 'Vlož klíč (začíná eyJ...)').Trim()
-      if ($key -notmatch '^eyJ') { throw 'Tohle nevypadá jako anon klíč (má začínat eyJ).' }
+      Write-Host 'Potřebuju SECRET klíč ze Supabase (agent obsluhuje všechny rodiny). Najdeš ho:'
+      Write-Host '  supabase.com -> projekt nakupni-seznam -> Project Settings -> API Keys -> Secret keys (sb_secret_...)'
+      Write-Host '  nebo Legacy API Keys -> service_role (eyJ...). Klíč nikomu neposílej.'
+      $key = (Read-Host 'Vlož klíč (sb_secret_... nebo eyJ...)').Trim()
+      if ($key -notmatch '^(sb_secret_|eyJ)') { throw 'Tohle nevypadá jako secret klíč (začíná sb_secret_ nebo eyJ).' }
       [IO.File]::WriteAllText($envCil, "SUPABASE_URL=$supabaseUrl`r`nSUPABASE_KEY=$key`r`n")
       Ok 'uloženo do agent\.env'
     }

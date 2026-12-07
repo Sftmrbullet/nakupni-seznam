@@ -43,6 +43,54 @@ function die(msg) { console.error('CHYBA: ' + msg); process.exit(1); }
 function needConfig() {
   if (!URL_ || !KEY) die('chybí SUPABASE_URL / SUPABASE_KEY v agent/.env (viz agent/.env.example)');
 }
+// nové klíče (sb_secret_…) se posílají jen v hlavičce apikey, staré JWT klíče i jako Bearer
+function authHeaders() {
+  return KEY.startsWith('sb_') ? { apikey: KEY } : { apikey: KEY, Authorization: `Bearer ${KEY}` };
+}
+function keyRole() {
+  if (KEY.startsWith('sb_secret_')) return 'service_role';
+  if (KEY.startsWith('sb_publishable_')) return 'anon';
+  try { return JSON.parse(Buffer.from(KEY.split('.')[1], 'base64url').toString()).role; } catch { return '?'; }
+}
+const SECRET_HELP = 'Po zapnutí rodin potřebuje agent SECRET klíč (service_role), veřejný „anon/publishable“ klíč už k datům nepustí.\n' +
+  'Supabase → Project Settings → API Keys → Secret keys (sb_secret_…), nebo Legacy API Keys → service_role.\n' +
+  'Vlož ho do agent/.env jako SUPABASE_KEY=… (soubor nikomu neposílej).';
+
+// ---------- rodiny ----------
+// Výběr rodiny: přepínač --hh <id|název|kód> kdekoli v příkazu, jinak HOUSEHOLD v .env,
+// jinak jediná existující rodina. Bez migrace (starý režim) se rodiny neřeší.
+let HH_ARG = process.env.HOUSEHOLD || null;
+{
+  const i = process.argv.indexOf('--hh');
+  if (i > 1) { HH_ARG = process.argv[i + 1] || null; process.argv.splice(i, 2); }
+}
+let _ctx;
+async function ctx() {
+  if (_ctx) return _ctx;
+  needConfig();
+  const res = await fetch(`${URL_}/rest/v1/households?select=id,name,invite_code,created_at&order=created_at`, { headers: authHeaders() });
+  if (res.status === 404) return (_ctx = { legacy: true, households: [] });           // databáze ještě bez rodin
+  if (res.status === 401 || res.status === 403) die(SECRET_HELP);
+  if (!res.ok) die(`households → ${res.status}: ${await res.text()}`);
+  if (keyRole() === 'anon') die(SECRET_HELP);
+  return (_ctx = { legacy: false, households: await res.json() });
+}
+async function hh() {
+  const c = await ctx();
+  if (c.legacy) return null;
+  if (HH_ARG) {
+    const q = String(HH_ARG).toLowerCase();
+    const f = c.households.find((h) => h.id === HH_ARG || h.name.toLowerCase() === q || h.invite_code.toLowerCase() === q);
+    if (!f) die(`rodina „${HH_ARG}“ neexistuje (viz node agent/db.mjs families)`);
+    return f.id;
+  }
+  if (c.households.length === 1) return c.households[0].id;
+  if (!c.households.length) die('zatím není žádná rodina – založ ji v appce');
+  die('je víc rodin – přidej --hh <household_id> (seznam: node agent/db.mjs families)');
+}
+const F = (h) => (h ? `household_id=eq.${h}&` : '');          // filtr do dotazu
+const W = (h, row) => (h ? { ...row, household_id: h } : row); // rodina do nového řádku
+async function familyName(id) { return (await ctx()).households.find((h) => h.id === id)?.name || null; }
 
 // ---------- REST ----------
 async function rest(method, pathQ, body, extraHeaders = {}) {
@@ -50,8 +98,7 @@ async function rest(method, pathQ, body, extraHeaders = {}) {
   const res = await fetch(`${URL_}/rest/v1/${pathQ}`, {
     method,
     headers: {
-      apikey: KEY,
-      Authorization: `Bearer ${KEY}`,
+      ...authHeaders(),
       'Content-Type': 'application/json',
       Prefer: 'return=representation',
       ...extraHeaders,
@@ -150,7 +197,8 @@ function whatsappText(plan, items) {
 // ---------- příkazy ----------
 const cmds = {
   async help() {
-    console.log(`Příkazy:
+    console.log(`Příkazy (u příkazů pro jednu rodinu přidej --hh <household_id>, když je rodin víc):
+  families                      rodiny, jejich telefony a čekající práce
   status                        přehled: čekající požadavky, schránka, recepty, aktivní plán
   requests                      čekající požadavky na plán (z appky)
   request-status <id> <status> [zpráva]   processing|done|error
@@ -180,15 +228,30 @@ const cmds = {
   check                         jen zjistí, jestli je co dělat (exit 0 = ano, 3 = ne)`);
   },
 
+  async families() {
+    const c = await ctx();
+    if (c.legacy) return console.log('Databáze je ještě bez rodin (starý režim) – spusť supabase/schema.sql.');
+    const [dev, req, inbox] = await Promise.all([get('devices?select=household_id,name,last_seen'),
+      get('plan_requests?status=in.(pending,processing)&select=household_id'), get('recipe_inbox?status=in.(pending,processing)&select=household_id')]);
+    out(c.households.map((h) => ({ household_id: h.id, name: h.name, invite_code: h.invite_code,
+      phones: dev.filter((d) => d.household_id === h.id).map((d) => d.name || '?'),
+      pending_requests: req.filter((r) => r.household_id === h.id).length, inbox_pending: inbox.filter((r) => r.household_id === h.id).length })));
+  },
+
   async status() {
+    const c = await ctx();
+    const h = c.legacy || (!HH_ARG && c.households.length !== 1) ? null : await hh();
     const [req, inbox, recApproved, recSuggested, plan] = await Promise.all([
       get('plan_requests?status=in.(pending,processing)&order=created_at'),
-      get('recipe_inbox?status=in.(pending,processing)&select=id,kind,status,created_at'),
-      get('recipes?status=eq.approved&select=id'),
-      get('recipes?status=eq.suggested&select=id'),
-      get('plans?status=eq.active&order=created_at.desc&limit=1&select=id,title,created_at,shop_date'),
+      get('recipe_inbox?status=in.(pending,processing)&select=id,kind,status,created_at,household_id'),
+      get(`recipes?${F(h)}status=eq.approved&select=id`),
+      get(`recipes?${F(h)}status=eq.suggested&select=id`),
+      get(`plans?${F(h)}status=eq.active&order=created_at.desc&limit=1&select=id,title,created_at,shop_date`),
     ]);
+    for (const r of [...req, ...inbox]) r.family = await familyName(r.household_id);
     out({
+      families: c.legacy ? 'starý režim (bez rodin)' : c.households.map((x) => `${x.name} (${x.id})`),
+      ...(h ? { family: await familyName(h) } : c.legacy ? {} : { note: 'recepty a plán jsou za všechny rodiny – pro jednu přidej --hh' }),
       pending_requests: req,
       inbox_pending: inbox.length,
       recipes_approved: recApproved.length,
@@ -206,20 +269,28 @@ const cmds = {
     process.exit(req.length + inbox.length > 0 ? 0 : 3);
   },
 
-  async requests() { out(await get('plan_requests?status=in.(pending,processing)&order=created_at')); },
+  async requests() {
+    const rows = await get('plan_requests?status=in.(pending,processing)&order=created_at');
+    for (const r of rows) r.family = await familyName(r.household_id);
+    out(rows);
+  },
 
   async 'request-status'(id, status, ...msg) {
     if (!id || !status) die('použití: request-status <id> <status> [zpráva]');
     out(await patch(`plan_requests?id=eq.${id}`, { status, message: msg.join(' ') || null }));
   },
 
-  async inbox() { out(await get('recipe_inbox?status=in.(pending,processing)&order=created_at')); },
+  async inbox() {
+    const rows = await get('recipe_inbox?status=in.(pending,processing)&order=created_at');
+    for (const r of rows) r.family = await familyName(r.household_id);
+    out(rows);
+  },
 
   async download(filePath, dest) {
     if (!filePath) die('použití: download <file_path> [cil]');
     needConfig();
     const res = await fetch(`${URL_}/storage/v1/object/authenticated/inbox/${filePath.split('/').map(encodeURIComponent).join('/')}`, {
-      headers: { apikey: KEY, Authorization: `Bearer ${KEY}` },
+      headers: authHeaders(),
     });
     if (!res.ok) die(`stažení selhalo ${res.status}: ${await res.text()}`);
     const target = dest ? path.resolve(dest) : path.join(here, 'tmp', path.basename(filePath));
@@ -237,7 +308,7 @@ const cmds = {
 
   async recipes(status = 'approved') {
     const filter = status === 'all' ? '' : `status=eq.${status}&`;
-    const rows = await get(`recipes?${filter}select=id,title,category,cuisine,fiber,plant_count,time_min,status,times_planned,last_planned,source_author,tags&order=category,title`);
+    const rows = await get(`recipes?${F(await hh())}${filter}select=id,title,category,cuisine,fiber,plant_count,time_min,status,times_planned,last_planned,source_author,tags&order=category,title`);
     out(rows);
   },
 
@@ -249,9 +320,10 @@ const cmds = {
   async 'add-recipes'(file) {
     let data = readJson(file);
     if (!Array.isArray(data)) data = [data];
-    const rows = data.map(validateRecipe);
+    const h = await hh();
+    const rows = data.map((r, i) => W(h, validateRecipe(r, i)));
     const res = await post('recipes', rows);
-    out(res.map((r) => ({ id: r.id, title: r.title, status: r.status })));
+    out(res.map((r) => ({ id: r.id, title: r.title, status: r.status, family: r.household_id || undefined })));
   },
 
   async 'set-recipe'(id, ...pairs) {
@@ -279,10 +351,19 @@ const cmds = {
 
     const items = p.items.map(validateItem);
     const reqId = flag === '--request' ? requestId : p.request_id;
+    // rodina: z požadavku, jinak --hh
+    let h = null;
+    if (!(await ctx()).legacy) {
+      if (reqId) {
+        const [rq] = await get(`plan_requests?id=eq.${reqId}&select=household_id`);
+        if (!rq) die('požadavek ' + reqId + ' neexistuje');
+        h = rq.household_id;
+      } else h = await hh();
+    }
 
-    // původní aktivní plány archivovat
-    await patch('plans?status=eq.active', { status: 'archived' });
-    const [plan] = await post('plans', {
+    // původní aktivní plány (té rodiny) archivovat
+    await patch(`plans?${F(h)}status=eq.active`, { status: 'archived' });
+    const [plan] = await post('plans', W(h, {
       title: p.title,
       status: 'active',
       shop_date: p.shop_date || null,
@@ -292,8 +373,8 @@ const cmds = {
       summary: p.summary || null,
       est_total: p.est_total ?? items.reduce((s, it) => s + (Number(it.price) || 0), 0),
       est_savings: p.est_savings ?? items.reduce((s, it) => s + Math.max(0, (Number(it.regular_price) || 0) - (Number(it.price) || 0)), 0),
-    });
-    await post('list_items', items.map((it) => ({ ...it, plan_id: plan.id })));
+    }));
+    await post('list_items', items.map((it) => W(h, { ...it, plan_id: plan.id })));
 
     // u receptů poznamenat, kdy byly naposledy v plánu
     for (const m of p.meals) {
@@ -304,19 +385,19 @@ const cmds = {
     if (reqId) await patch(`plan_requests?id=eq.${reqId}`, { status: 'done', plan_id: plan.id, message: null });
 
     const fresh = await get(`list_items?plan_id=eq.${plan.id}&order=store,sort`);
-    console.log(JSON.stringify({ plan_id: plan.id, items: fresh.length }, null, 2));
+    console.log(JSON.stringify({ plan_id: plan.id, family: h ? await familyName(h) : undefined, items: fresh.length }, null, 2));
     console.log('\n----- WhatsApp -----\n' + whatsappText(plan, fresh));
   },
 
   async plan() {
-    const [plan] = await get('plans?status=eq.active&order=created_at.desc&limit=1');
+    const [plan] = await get(`plans?${F(await hh())}status=eq.active&order=created_at.desc&limit=1`);
     if (!plan) return console.log('žádný aktivní plán');
     const items = await get(`list_items?plan_id=eq.${plan.id}&order=store,sort`);
     out({ ...plan, items });
   },
 
   async history(n = 6) {
-    out(await get(`plans?order=created_at.desc&limit=${Number(n)}&select=id,title,created_at,meals`));
+    out(await get(`plans?${F(await hh())}order=created_at.desc&limit=${Number(n)}&select=id,title,created_at,meals`));
   },
 
   async 'prices-add'(file) {
@@ -338,23 +419,25 @@ const cmds = {
   },
 
   async whatsapp() {
-    const [plan] = await get('plans?status=eq.active&order=created_at.desc&limit=1');
+    const [plan] = await get(`plans?${F(await hh())}status=eq.active&order=created_at.desc&limit=1`);
     if (!plan) die('žádný aktivní plán');
     const items = await get(`list_items?plan_id=eq.${plan.id}&order=store,sort`);
     console.log(whatsappText(plan, items));
   },
 
   async settings() {
-    const rows = await get('settings?key=eq.household&select=value,updated_at');
-    out({ ...DEFAULT_SETTINGS, ...(rows[0]?.value || {}), _updated_at: rows[0]?.updated_at || null, _default: !rows.length });
+    const h = await hh();
+    const rows = await get(`settings?${F(h)}key=eq.household&select=value,updated_at`);
+    out({ ...(h ? { _family: await familyName(h) } : {}), ...DEFAULT_SETTINGS, ...(rows[0]?.value || {}), _updated_at: rows[0]?.updated_at || null, _default: !rows.length });
   },
 
   async 'settings-merge'(file) {
     const patchV = readJson(file);
-    const rows = await get('settings?key=eq.household&select=value');
+    const h = await hh();
+    const rows = await get(`settings?${F(h)}key=eq.household&select=value`);
     const value = { ...DEFAULT_SETTINGS, ...(rows[0]?.value || {}), ...patchV };
-    if (rows.length) await patch('settings?key=eq.household', { value, updated_at: new Date().toISOString() });
-    else await post('settings', { key: 'household', value });
+    if (rows.length) await patch(`settings?${F(h)}key=eq.household`, { value, updated_at: new Date().toISOString() });
+    else await post('settings', W(h, { key: 'household', value }));
     console.log('nastavení uloženo: ' + Object.keys(patchV).join(', '));
   },
 
@@ -362,16 +445,17 @@ const cmds = {
     const local = readJson(file);
     if (!local.address) die('settings-local: chybí address (pro jakou adresu to platí)');
     local.checked_at ??= today();
-    const rows = await get('settings?key=eq.household&select=value');
+    const h = await hh();
+    const rows = await get(`settings?${F(h)}key=eq.household&select=value`);
     const value = { ...DEFAULT_SETTINGS, ...(rows[0]?.value || {}), local };
-    if (rows.length) await patch('settings?key=eq.household', { value, updated_at: new Date().toISOString() });
-    else await post('settings', { key: 'household', value });
+    if (rows.length) await patch(`settings?${F(h)}key=eq.household`, { value, updated_at: new Date().toISOString() });
+    else await post('settings', W(h, { key: 'household', value }));
     console.log('uloženo: prodejny ' + Object.keys(local.branches || {}).join(', ') + ' · rozvoz ' + JSON.stringify(local.delivery || {}));
   },
 
   async pantry(...place) {
     const p = place.join(' ');
-    out(await get(`pantry?${p ? `place=eq.${encodeURIComponent(p)}&` : ''}order=place,expires_on.asc.nullslast,name`));
+    out(await get(`pantry?${F(await hh())}${p ? `place=eq.${encodeURIComponent(p)}&` : ''}order=place,expires_on.asc.nullslast,name`));
   },
 
   async 'pantry-set'(id, ...pairs) {
@@ -390,7 +474,8 @@ const cmds = {
     let data = readJson(file);
     if (!Array.isArray(data)) data = [data];
     for (const [i, r] of data.entries()) if (!r.name) die(`zásoba #${i}: chybí name`);
-    const res = await post('pantry', data);
+    const h = await hh();
+    const res = await post('pantry', data.map((r) => W(h, r)));
     console.log(`uloženo ${res.length} zásob`);
   },
 
@@ -417,8 +502,9 @@ const cmds = {
   },
 
   async seed() {
-    const existing = await get('recipes?select=id&limit=1');
-    if (existing.length) return console.log('Recepty už v databázi jsou – seed přeskočen.');
+    const legacy = (await ctx()).legacy;
+    const existing = await get(`recipes?${legacy ? '' : 'household_id=is.null&'}select=id&limit=1`);
+    if (existing.length) return console.log(legacy ? 'Recepty už v databázi jsou – seed přeskočen.' : 'Šablony receptů už jsou – seed přeskočen.');
     const data = JSON.parse(fs.readFileSync(path.join(root, 'data', 'recipes-seed.json'), 'utf8'));
     const res = await post('recipes', data.map(validateRecipe));
     console.log(`naimportováno ${res.length} receptů`);

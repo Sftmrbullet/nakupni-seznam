@@ -4,6 +4,7 @@ const LS_CONFIG = 'ns-config';
 const LS_LOCAL = 'ns-local-db';
 const LS_CACHE = 'ns-cache';
 const LS_QUEUE = 'ns-queue';
+const LS_FAMILY = 'ns-family';   // poslední známá rodina a telefon (pro start bez signálu)
 
 export function loadConfig() {
   try { return JSON.parse(localStorage.getItem(LS_CONFIG)) || {}; } catch { return {}; }
@@ -20,6 +21,8 @@ const clone = (x) => JSON.parse(JSON.stringify(x));
 class LocalBackend {
   constructor() {
     this.isRemote = false;
+    this.legacy = true;
+    this.needsFamily = false;
     this.listeners = new Set();
     try { this.db = JSON.parse(localStorage.getItem(LS_LOCAL)); } catch { this.db = null; }
   }
@@ -90,6 +93,9 @@ class LocalBackend {
   }
   async getRequests() { return clone(this.db.requests.slice(0, 10)); }
   async flushQueue() {}
+  async getDevices() { return []; }
+  async updateDevice() {}
+  async getInspiration() { return []; }
 
   async getSettings() { return clone(this.db.settings || {}); }
   async saveSettings(v) { this.db.settings = v; this.save(); }
@@ -119,11 +125,47 @@ class SupabaseBackend {
     this.isRemote = true;
     this.cfg = cfg;
     this.listeners = new Set();
+    // každý telefon = jeden uživatel (anonymní přihlášení, relace se pamatuje v telefonu)
     this.client = window.supabase.createClient(cfg.url, cfg.key, {
-      auth: { persistSession: false, autoRefreshToken: false },
+      auth: { persistSession: true, autoRefreshToken: true, storageKey: 'ns-auth' },
     });
+    this.legacy = false;      // starý režim = databáze ještě bez rodin (jeden sdílený klíč)
+    this.device = null;       // řádek devices tohoto telefonu
+    this.household = null;    // rodina tohoto telefonu
   }
+  get needsFamily() { return !this.legacy && !this.device; }
+
+  async initFamily() {
+    const isNetErr = (e) => !navigator.onLine || /fetch|network|load failed/i.test(String(e?.message || e));
+    try {
+      let { data: { session } } = await this.client.auth.getSession();
+      if (!session) {
+        const { data, error } = await this.client.auth.signInAnonymously();
+        if (error) throw Object.assign(error, { legacy: true });
+        session = data.session;
+      }
+      this.userId = session.user.id;
+      const { data: dev, error } = await this.client.from('devices').select('*').eq('user_id', this.userId).maybeSingle();
+      if (error) throw Object.assign(error, { legacy: /devices|schema cache|does not exist|PGRST20/i.test(error.message + error.code) });
+      this.device = dev || null;
+      if (dev) {
+        const { data: h } = await this.client.from('households').select('*').eq('id', dev.household_id).maybeSingle();
+        this.household = h || null;
+      }
+      localStorage.setItem(LS_FAMILY, JSON.stringify({ device: this.device, household: this.household }));
+    } catch (e) {
+      const cached = JSON.parse(localStorage.getItem(LS_FAMILY) || 'null');
+      if (isNetErr(e) && cached?.device) {          // bez signálu – pokračuj s naposledy známou rodinou
+        this.device = cached.device; this.household = cached.household; this.offline = true;
+      } else if (e.legacy || !cached?.device) {
+        console.warn('Režim bez rodin (databáze ještě bez migrace nebo vypnuté anonymní přihlášení):', e.message);
+        this.legacy = true;
+      } else throw e;
+    }
+  }
+
   async init() {
+    await this.initFamily();
     this.channel = this.client
       .channel('ns-changes')
       .on('postgres_changes', { event: '*', schema: 'public' }, (payload) => {
@@ -151,6 +193,51 @@ class SupabaseBackend {
       throw e;
     }
   }
+
+  // ----- rodina -----
+  resetCaches() { localStorage.removeItem(LS_CACHE); localStorage.removeItem(LS_QUEUE); }
+  async setFamily(h) {
+    const { data: dev } = await this.client.from('devices').select('*').eq('user_id', this.userId).maybeSingle();
+    this.device = dev; this.household = h;
+    this.resetCaches();
+    localStorage.setItem(LS_FAMILY, JSON.stringify({ device: dev, household: h }));
+  }
+  async rpc(fn, args) {
+    const { data, error } = await this.client.rpc(fn, args);
+    if (error) throw new Error(error.message);
+    return data;
+  }
+  async createFamily(name, deviceName) { await this.setFamily(await this.rpc('create_household', { p_name: name, p_device_name: deviceName })); }
+  async joinFamily(code, deviceName) { await this.setFamily(await this.rpc('join_household', { p_code: code, p_device_name: deviceName })); }
+  async leaveFamily() {
+    await this.rpc('leave_household');
+    this.device = null; this.household = null; this.resetCaches(); localStorage.removeItem(LS_FAMILY);
+  }
+  async renewFamilyCode() {
+    const code = await this.rpc('new_household_code');
+    this.household = { ...this.household, invite_code: code };
+    localStorage.setItem(LS_FAMILY, JSON.stringify({ device: this.device, household: this.household }));
+    return code;
+  }
+  async renameFamily(name) {
+    await this.q(this.client.from('households').update({ name }).eq('id', this.household.id));
+    this.household = { ...this.household, name };
+  }
+  async getDevices() {
+    if (this.legacy || !this.device) return [];
+    return this.q(this.client.from('devices').select('*').order('created_at'), 'devices');
+  }
+  // jméno, propojený člen, místo a „naposledy aktivní“ tohoto telefonu
+  async updateDevice(patch) {
+    if (this.legacy || !this.device) return;
+    const p = { ...patch, last_seen: new Date().toISOString() };
+    try {
+      const { error } = await this.client.from('devices').update(p).eq('user_id', this.userId);
+      if (!error) Object.assign(this.device, p);
+    } catch {}
+  }
+  async getInspiration() { return this.legacy ? [] : this.q(this.client.rpc('inspiration'), 'inspiration'); }
+  async copyRecipe(id) { return this.rpc('copy_recipe', { p_id: id }); }
 
   async getPlans() {
     return this.q(this.client.from('plans').select('id,title,status,shop_date,meals,est_total,est_savings,created_at')
@@ -203,7 +290,9 @@ class SupabaseBackend {
 
   async getRecipes() {
     return this.q(this.client.from('recipes')
-      .select('id,title,category,cuisine,fiber,plant_count,time_min,status,source_author,source_url,source_type,tags,times_planned,last_planned,created_at')
+      .select(this.legacy
+        ? 'id,title,category,cuisine,fiber,plant_count,time_min,status,source_author,source_url,source_type,tags,times_planned,last_planned,created_at'
+        : 'id,title,category,cuisine,fiber,plant_count,time_min,status,source_author,source_url,source_type,tags,times_planned,last_planned,created_at,shared,copied_from')
       .order('title'), 'recipes');
   }
   async getRecipe(id) {
@@ -215,7 +304,8 @@ class SupabaseBackend {
   async addInbox(entry, file) {
     if (file) {
       const ext = (file.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '');
-      const path = `${new Date().toISOString().slice(0, 10)}/${uid()}.${ext}`;
+      const day = new Date().toISOString().slice(0, 10);
+      const path = this.household ? `${this.household.id}/${day}/${uid()}.${ext}` : `${day}/${uid()}.${ext}`;
       const { error } = await this.client.storage.from('inbox').upload(path, file, { contentType: file.type || undefined });
       if (error) throw error;
       entry = { ...entry, file_path: path, file_name: file.name, mime: file.type };
@@ -238,7 +328,9 @@ class SupabaseBackend {
     } catch { return {}; } // tabulka ještě neexistuje (nespuštěná migrace)
   }
   async saveSettings(value) {
-    await this.q(this.client.from('settings').upsert({ key: 'household', value, updated_at: new Date().toISOString() }));
+    const row = { key: 'household', value, updated_at: new Date().toISOString() };
+    if (this.household) row.household_id = this.household.id;
+    await this.q(this.client.from('settings').upsert(row, this.household ? { onConflict: 'household_id,key' } : undefined));
   }
 
   async getPantry() {
@@ -264,10 +356,10 @@ export async function createBackend() {
   return backend;
 }
 
+// ověří adresu a klíč (funguje i po zapnutí rodin, kdy klíč sám k datům nepustí)
 export async function testConnection(url, key) {
-  const client = window.supabase.createClient(url, key, { auth: { persistSession: false } });
-  const { error } = await client.from('recipes').select('id').limit(1);
-  if (error) throw new Error(error.message);
+  const res = await fetch(`${url.replace(/\/$/, '')}/auth/v1/settings`, { headers: { apikey: key } });
+  if (!res.ok) throw new Error(res.status === 401 ? 'neplatný klíč' : `server odpověděl ${res.status}`);
   return true;
 }
 

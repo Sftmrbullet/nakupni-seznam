@@ -32,6 +32,8 @@ const once = process.argv.includes('--once');
 if (!URL_ || !KEY) { console.error('Chybí SUPABASE_URL / SUPABASE_KEY v agent/.env'); process.exit(1); }
 
 const PROMPT = `Zpracuj appku Nákupní seznam podle CLAUDE.md:
+- appku může používat víc rodin: každou položku schránky a každý požadavek zpracuj pro JEHO rodinu
+  (household_id → přepínač --hh u příkazů agent/db.mjs, viz CLAUDE.md „Rodiny“),
 - zpracuj všechny nové položky ve schránce (recepty i fotky zásob s purpose "pantry"),
 - pokud je čekající požadavek na plán, projdi aktuální letáky, ověř slevy, navrhni 3–5 nových receptů
   a publikuj jídelníček + nákupní seznam.
@@ -41,8 +43,11 @@ const log = (...a) => console.log(new Date().toLocaleString('cs-CZ'), '|', ...a)
 
 async function count(table) {
   const r = await fetch(`${URL_}/rest/v1/${table}?status=eq.pending&select=id`, {
-    headers: { apikey: KEY, Authorization: `Bearer ${KEY}` },
+    headers: KEY.startsWith('sb_') ? { apikey: KEY } : { apikey: KEY, Authorization: `Bearer ${KEY}` },
   });
+  if (r.status === 401 || r.status === 403) {
+    throw new Error('klíč v agent/.env nemá přístup – po zapnutí rodin je potřeba SECRET (service_role) klíč ze Supabase (Project Settings → API Keys)');
+  }
   if (!r.ok) throw new Error(`${table}: ${r.status} ${await r.text()}`);
   return (await r.json()).length;
 }

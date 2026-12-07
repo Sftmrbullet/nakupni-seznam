@@ -11,6 +11,23 @@ ověřuješ slevy, navrhuješ recepty a publikuješ jídelníček + nákupní se
 Vše přes `node agent/db.mjs <příkaz>` (nápověda: `node agent/db.mjs help`).
 Konfigurace v `agent/.env`. Dočasné soubory (JSONy, stažené fotky) dávej do `agent/tmp/` (je v .gitignore).
 
+## Rodiny (více domácností)
+
+Appku může používat víc rodin (naši známí). Každý telefon patří do jedné rodiny; recepty, plány, seznamy,
+zásoby, nastavení, schránka i požadavky mají `household_id`. **Každou rodinu zpracovávej zvlášť a nikdy
+nemíchej jejich data** (recepty, zásoby, nastavení ani rodinu jedné rodiny nepoužívej pro jinou).
+- `node agent/db.mjs families` = rodiny, jejich telefony a čekající práce.
+- `requests` a `inbox` ukazují položky všech rodin (`household_id`, `family`).
+- U všech příkazů pro jednu rodinu přidej **`--hh <household_id>`** (recipes, add-recipes, settings, pantry,
+  pantry-add, history, plan, whatsapp, settings-local …). Když existuje jen jedna rodina, není potřeba.
+- Položka schránky → recept/zásoby ulož s `--hh` **té položky**. Požadavek → `publish-plan … --request <id>`
+  si rodinu vezme z požadavku sám, ostatní příkazy pro ten plán volej s `--hh` rodiny požadavku.
+- Obchody, adresa, rodina a strava jsou v `settings` **té rodiny**. `data/config.json` platí jen pro naši rodinu
+  (Brandýs, děti 1, 4, 6) – pro jiné rodiny ho nepoužívej; když nastavení chybí, napiš do `summary`, ať ho doplní.
+- Historie cen (`prices`) je společná pro všechny – čím víc rodin, tím lepší přehled o cenách.
+- Letáky stačí projít jednou za běh a výsledky použít pro všechny rodiny se stejnými obchody / regionem.
+- Klíč v `agent/.env` musí být SECRET (service_role); s veřejným klíčem nástroj skončí s návodem.
+
 ## Typické úkoly
 
 | Uživatel řekne | Co udělat |

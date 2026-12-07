@@ -97,8 +97,21 @@ node agent/watch.mjs
 | `agent/db.mjs` | nástroj agenta pro čtení a zápis dat (`node agent/db.mjs help`) |
 | `agent/watch.mjs` | hlídač, který spouští Claude Code při novém požadavku |
 
+## Více rodin (známí)
+
+Každý telefon je samostatný uživatel (anonymní přihlášení, bez e-mailu). Po prvním otevření si telefon
+**založí rodinu**, nebo se **připojí kódem** (Nastavení → Rodina → Pozvat do rodiny). Každá rodina má vlastní
+seznam, recepty, zásoby a nastavení a ostatní rodiny je nevidí. Recepty označené 🌍 vidí ostatní v **Recepty →
+Inspirace** a můžou si je zkopírovat. Seznamy všem rodinám připravuje agent na notebooku (`--hh`, viz CLAUDE.md).
+
+Zapnutí (jednorázově):
+1. Supabase → **Authentication → Sign In / Providers → Allow anonymous sign-ins** = zapnout.
+2. Supabase → **SQL Editor** → spustit celé `supabase/schema.sql`. Na konci vypíše rodinu „Naše rodina“ a její kód.
+3. Notebook: `git pull` a do `agent/.env` dát **secret** klíč (Project Settings → API Keys → Secret keys).
+4. Telefony: otevřít appku → **Připojit se k rodině** → kód z kroku 2.
+
 ## Bezpečnost
 
-Přístupový klíč **není v kódu na GitHubu**. Zadává se v appce a je uložený jen v telefonech
-a v `agent/.env` na notebooku. Kdo nemá klíč, k datům se nedostane. Propojovací odkaz pro druhý
-telefon klíč obsahuje, proto ho posílej jen v rodině.
+Každý telefon vidí jen data své rodiny – hlídá to databáze (RLS), ne appka. Veřejný klíč v odkazech appky
+sám k datům nepustí; do rodiny se dostane jen telefon s kódem rodiny (kód jde v Nastavení kdykoli vyměnit).
+**Secret klíč** je jen v `agent/.env` na notebooku – nikomu ho neposílej.

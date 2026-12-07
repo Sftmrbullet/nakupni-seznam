@@ -1,4 +1,5 @@
--- Výchozí recepty (spusť po schema.sql). Vloží se jen, když je tabulka prázdná.
+-- Výchozí recepty = šablony (household_id = null): každá nově založená rodina dostane jejich kopii.
+-- Spusť po schema.sql. Vloží se jen, když šablony ještě nejsou.
 insert into recipes (title, category, cuisine, servings, time_min, fiber, plant_count, kid_notes, ingredients, steps, tags, source_type, status)
 select * from (values
   ($q$Červená čočka dhal s batáty a špenátem$q$, $q$lusteniny$q$, $q$asijska$q$, 6, 40, $q$vysoka$q$, 11, $q$Bez chilli, kari jen jemné. Pro roční dítě rozmačkat, sůl až na talíři dospělých.$q$, $q$[{"name":"červená čočka","amount":500,"unit":"g","aisle":"trvanlive"},{"name":"batáty","amount":700,"unit":"g","aisle":"zelenina"},{"name":"baby špenát","amount":200,"unit":"g","aisle":"zelenina","note":"nebo mražený listový 450 g"},{"name":"cibule","amount":2,"unit":"ks","aisle":"zelenina"},{"name":"česnek","amount":4,"unit":"stroužky","aisle":"zelenina"},{"name":"zázvor","amount":30,"unit":"g","aisle":"zelenina"},{"name":"kokosové mléko","amount":400,"unit":"ml","aisle":"trvanlive"},{"name":"drcená rajčata","amount":400,"unit":"g","aisle":"trvanlive"},{"name":"rýže natural (basmati)","amount":450,"unit":"g","aisle":"trvanlive"},{"name":"limetka","amount":1,"unit":"ks","aisle":"ovoce"},{"name":"koriandr čerstvý","amount":1,"unit":"svazek","aisle":"zelenina","note":"volitelně"},{"name":"jemné kari","amount":2,"unit":"lžíce","aisle":"koreni","staple":true},{"name":"kurkuma, kmín","amount":1,"unit":"lžička","aisle":"koreni","staple":true},{"name":"olej","amount":2,"unit":"lžíce","aisle":"trvanlive","staple":true}]$q$::jsonb, $q$1. Rýži natural dej vařit (cca 35 min).
@@ -64,4 +65,4 @@ select * from (values
 4. Část rozmixuj, přidej osmaženou cibulku, majoránku a česnek.
 5. Podávej s krutony.$q$, array[$q$levne$q$]::text[], $q$seed$q$, $q$approved$q$)
 ) v
-where not exists (select 1 from recipes);
+where not exists (select 1 from recipes where household_id is null);

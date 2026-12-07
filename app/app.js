@@ -97,7 +97,7 @@ const INBOX_KIND = { text: '📝 Text', url: '🔗 Odkaz', image: '📷 Foto', p
 // ---------------------------------------------------------------------------
 let backend;
 const state = {
-  plan: null, items: [], recipes: [], inbox: [], requests: [], recipe: null,
+  plan: null, items: [], recipes: [], inbox: [], requests: [], recipe: null, inspiration: [], devices: [],
   settings: { ...DEFAULT_SETTINGS }, pantry: [], versions: [],
   loaded: false, error: null,
 };
@@ -138,6 +138,7 @@ const go = (path) => { location.hash = '#/' + path; };
 async function loadData() {
   const r = route();
   state.error = null;
+  if (backend.needsFamily) { state.loaded = true; return; }
   try {
     const jobs = [
       backend.getRecipes().then((x) => (state.recipes = x)),
@@ -166,6 +167,8 @@ async function loadData() {
       })());
     }
     if (r.name === 'pridat') jobs.push(backend.getInbox().then((x) => (state.inbox = x)));
+    if (r.name === 'recepty' || r.name === 'inspirace') jobs.push(backend.getInspiration().then((x) => (state.inspiration = x)).catch(() => (state.inspiration = [])));
+    if (r.name === 'nastaveni') jobs.push(backend.getDevices().then((x) => (state.devices = x)).catch(() => (state.devices = [])));
     await Promise.all(jobs);
     filterPantry();
   } catch (e) {
@@ -185,7 +188,13 @@ function render() {
 
   const r = route();
   const views = { seznam: viewSeznam, jidla: viewJidla, recepty: viewRecepty, recept: viewRecept, upravit: viewUpravit,
-    pridat: viewPridat, doma: viewDoma, nastaveni: viewNastaveni, nakup: viewNakup };
+    pridat: viewPridat, doma: viewDoma, nastaveni: viewNastaveni, nakup: viewNakup, inspirace: viewInspirace };
+  document.body.classList.toggle('onboarding', !!backend.needsFamily);
+  if (backend.needsFamily) {
+    $view.innerHTML = viewVitej();
+    for (const [id, v] of Object.entries(kept)) { const el = document.getElementById(id); if (el) el.value = v; }
+    return;
+  }
   $view.innerHTML = (state.error ? `<div class="banner warn">Nepodařilo se načíst data: ${esc(state.error)}</div>` : '') +
     (!backend.isRemote && r.name !== 'nastaveni'
       ? `<a class="banner warn block-link" href="#/nastaveni">⚠️ Telefon není propojený se společným seznamem – klepni a vlož odkaz ›</a>` : '') +
@@ -200,7 +209,7 @@ function render() {
 }
 
 function renderChrome(name) {
-  document.querySelectorAll('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === name || (['recept', 'upravit', 'pridat'].includes(name) && a.dataset.tab === 'recepty') || (name === 'nakup' && a.dataset.tab === 'seznam')));
+  document.querySelectorAll('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === name || (['recept', 'upravit', 'pridat', 'inspirace'].includes(name) && a.dataset.tab === 'recepty') || (name === 'nakup' && a.dataset.tab === 'seznam')));
   const left = state.items.filter((i) => !i.checked).length;
   const sugg = state.recipes.filter((r) => r.status === 'suggested').length;
   setBadge('seznam', state.plan ? left : 0);
@@ -489,7 +498,7 @@ function recipeCard(r) {
   return `<div class="card recipe">
     <div class="link" data-action="open-recipe" data-id="${r.id}">
       <div class="meal-cat">${esc(CATEGORIES[r.category] || r.category)}${r.cuisine ? ` · ${esc(CUISINES[r.cuisine] || r.cuisine)}` : ''}</div>
-      <div class="meal-title">${esc(r.title)}</div>
+      <div class="meal-title">${esc(r.title)}${r.shared ? ' <span class="tag good" title="Sdíleno s ostatními rodinami">🌍</span>' : ''}</div>
       <div class="small muted">${[r.time_min ? `${r.time_min} min` : '', FIBER[r.fiber] || '', r.plant_count ? `${r.plant_count} rostlin` : '', r.source_author ? `@${esc(r.source_author)}` : '']
         .filter(Boolean).join(' · ')}</div>
     </div>${actions}
@@ -498,17 +507,22 @@ function recipeCard(r) {
 
 function viewRecepty() {
   const by = (s) => state.recipes.filter((r) => r.status === s);
-  const tabs = [['suggested', 'Návrhy'], ['approved', 'Schválené'], ['rejected', 'Zamítnuté']]
-    .map(([k, l]) => `<button class="seg ${ui.recipeTab === k ? 'on' : ''}" data-action="recipe-tab" data-tab="${k}">${l} <b>${by(k).length}</b></button>`).join('');
+  const tabList = [['suggested', 'Návrhy'], ['approved', 'Schválené'], ['rejected', 'Zamítnuté']];
+  if (!backend.legacy) tabList.push(['inspirace', 'Inspirace']);
+  if (ui.recipeTab === 'inspirace' && backend.legacy) ui.recipeTab = 'approved';
+  const tabs = tabList
+    .map(([k, l]) => `<button class="seg ${ui.recipeTab === k ? 'on' : ''}" data-action="recipe-tab" data-tab="${k}">${l} <b>${k === 'inspirace' ? state.inspiration.length : by(k).length}</b></button>`).join('');
   const q = ui.recipeSearch.trim().toLowerCase();
-  let list = by(ui.recipeTab);
+  let list = ui.recipeTab === 'inspirace' ? state.inspiration : by(ui.recipeTab);
   if (ui.recipeCat !== 'vse') list = list.filter((r) => r.category === ui.recipeCat);
   if (q) list = list.filter((r) => (r.title + ' ' + (r.tags || []).join(' ') + ' ' + (r.source_author || '')).toLowerCase().includes(q));
   const cats = ['vse', ...Object.keys(CATEGORIES)].map((c) =>
     `<button class="chip ${ui.recipeCat === c ? 'on' : ''}" data-action="recipe-cat" data-cat="${c}">${c === 'vse' ? 'Vše' : esc(CATEGORIES[c])}</button>`).join('');
   const empty = ui.recipeTab === 'suggested'
     ? 'Žádné nové návrhy. Agent je přidá při příští přípravě seznamu.'
-    : 'Nic tu není.';
+    : ui.recipeTab === 'inspirace'
+      ? 'Zatím žádná jiná rodina nesdílí recepty. Svůj recept nasdílíš v jeho detailu tlačítkem 🌍.'
+      : 'Nic tu není.';
   return `
   <div class="page-head">
     <h1 class="page">Recepty</h1>
@@ -517,7 +531,46 @@ function viewRecepty() {
   <div class="segs">${tabs}</div>
   <input id="rc-search" class="search" data-keep data-input="recipe-search" placeholder="Hledat recept…" value="${esc(ui.recipeSearch)}">
   <div class="chips">${cats}</div>
-  ${list.map(recipeCard).join('') || `<div class="muted pad">${empty}</div>`}`;
+  ${ui.recipeTab === 'inspirace' ? '<p class="small muted pad-x">Recepty, které nasdílely jiné rodiny. Klepni a přidej si je k sobě.</p>' : ''}
+  ${list.map(ui.recipeTab === 'inspirace' ? inspirationCard : recipeCard).join('') || `<div class="muted pad">${empty}</div>`}`;
+}
+
+function inspirationCard(r) {
+  const have = state.recipes.find((x) => x.copied_from === r.id);
+  return `<div class="card recipe">
+    <div class="link" data-action="open-inspiration" data-id="${r.id}">
+      <div class="meal-cat">${esc(CATEGORIES[r.category] || r.category)}${r.cuisine ? ` · ${esc(CUISINES[r.cuisine] || r.cuisine)}` : ''}</div>
+      <div class="meal-title">${esc(r.title)}</div>
+      <div class="small muted">👪 ${esc(r.family)}${r.time_min ? ` · ${r.time_min} min` : ''}${FIBER[r.fiber] ? ` · ${FIBER[r.fiber]}` : ''}</div>
+    </div>
+    <div class="row gap mt">${have
+      ? `<a class="btn ghost sm" href="#/recept/${have.id}">✓ Máte ho – otevřít</a>`
+      : `<button class="btn primary sm" data-action="copy-recipe" data-id="${r.id}">＋ Přidat k nám</button>`}</div>
+  </div>`;
+}
+
+function viewInspirace(id) {
+  const r = state.inspiration.find((x) => x.id === id);
+  if (!r) return state.loaded ? `<button class="back" data-action="back">‹ Zpět</button><div class="empty">Recept už není sdílený.</div>` : `<div class="empty">Načítám…</div>`;
+  const have = state.recipes.find((x) => x.copied_from === r.id);
+  const ings = (r.ingredients || []).map((i) => `<li><span class="amt">${i.amount != null && i.unit !== 'x' ? esc(i.amount) + ' ' + esc(i.unit || '') : ''}</span>
+      <span>${esc(i.name)}${i.note ? ` <span class="muted">(${esc(i.note)})</span>` : ''}</span></li>`).join('');
+  return `
+  <button class="back" data-action="back">‹ Inspirace</button>
+  <div class="card">
+    <div class="meal-cat">${esc(CATEGORIES[r.category] || r.category)}${r.cuisine ? ` · ${esc(CUISINES[r.cuisine] || r.cuisine)}` : ''}</div>
+    <h1>${esc(r.title)}</h1>
+    <div class="small muted">👪 Sdílí rodina ${esc(r.family)} · ${[`${r.servings || 6} porcí`, r.time_min ? `${r.time_min} min` : '', FIBER[r.fiber] || '']
+      .filter(Boolean).join(' · ')}</div>
+    ${r.source_url ? `<div class="small mt"><a href="${esc(r.source_url)}" target="_blank" rel="noopener">Zdroj${r.source_author ? ': ' + esc(r.source_author) : ''} ↗</a></div>` : ''}
+    <div class="row gap mt">${have
+      ? `<a class="btn ghost" href="#/recept/${have.id}">✓ Máte ho v receptech – otevřít</a>`
+      : `<button class="btn primary" data-action="copy-recipe" data-id="${r.id}">＋ Přidat do našich receptů</button>`}</div>
+  </div>
+  ${r.kid_notes ? `<div class="card kid">👶 ${esc(r.kid_notes)}</div>` : ''}
+  <div class="card"><h2>Suroviny</h2><ul class="ings">${ings}</ul></div>
+  ${r.steps ? `<div class="card"><h2>Postup</h2><div class="steps">${esc(r.steps)}</div></div>` : ''}
+  ${nutritionCard(r.nutrition)}`;
 }
 
 function viewRecept(id) {
@@ -529,7 +582,8 @@ function viewRecept(id) {
   const btn = (status, label, cls = 'ghost') => `<button class="btn ${cls} sm" data-action="recipe-status" data-id="${r.id}" data-status="${status}">${label}</button>`;
   const actions = {
     suggested: btn('approved', '✓ Schválit', 'primary') + btn('rejected', '✕ Zamítnout'),
-    approved: btn('archived', 'Odebrat z receptů'),
+    approved: (backend.legacy ? '' : `<button class="btn ${r.shared ? 'primary' : 'ghost'} sm" data-action="recipe-share" data-id="${r.id}" data-on="${r.shared ? '' : '1'}">🌍 ${r.shared ? 'Sdíleno s ostatními rodinami' : 'Sdílet s ostatními rodinami'}</button>`)
+      + btn('archived', 'Odebrat z receptů'),
     rejected: btn('approved', 'Přece jen schválit'),
     archived: btn('approved', 'Vrátit do receptů'),
   }[r.status] || '';
@@ -839,6 +893,88 @@ function viewPridat() {
 // ---------------------------------------------------------------------------
 // NASTAVENÍ
 // ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// RODINA – uvítání (založit / připojit) a správa v Nastavení
+// ---------------------------------------------------------------------------
+function inviteLink(withCode) {
+  const c = loadConfig();
+  const data = { url: c.url, key: c.key };
+  if (withCode && backend.household) data.code = backend.household.invite_code;
+  return `${location.origin}${location.pathname}#setup=${btoa(JSON.stringify(data))}`;
+}
+
+function viewVitej() {
+  const c = loadConfig();
+  const code = c.pendingCode || '';
+  return `<div class="welcome">
+    <div class="big">🥕</div>
+    <h1>Vítej v Nákupním seznamu</h1>
+    <p class="muted">Tento telefon zatím nepatří do žádné rodiny.</p>
+  </div>
+  <div class="card">
+    <label class="lbl" for="vt-name" style="margin-top:0">Jak ti říkají?</label>
+    <input id="vt-name" data-keep value="${esc(c.name || '')}" placeholder="např. Jana" autocomplete="given-name">
+  </div>
+  <form class="card ${code ? 'highlight' : ''}" data-form="family-join">
+    <h2>👪 Připojit se k rodině</h2>
+    <p class="small muted">Kód ti pošle někdo z rodiny (najde ho v Nastavení → Rodina).</p>
+    <input id="vt-code" data-keep value="${esc(code)}" placeholder="Kód rodiny, např. 7WBD5B" autocapitalize="characters" autocomplete="off" required>
+    <button class="btn primary block" type="submit">Připojit se</button>
+  </form>
+  <form class="card" data-form="family-create">
+    <h2>🏠 Založit novou rodinu</h2>
+    <p class="small muted">Vlastní seznam, recepty a zásoby. Dostanete 14 výchozích receptů a kód, kterým pozveš ostatní.</p>
+    <input id="vt-family" data-keep placeholder="Název rodiny, např. Novákovi" required>
+    <button class="btn ${code ? 'ghost' : 'primary'} block" type="submit">Založit rodinu</button>
+  </form>`;
+}
+
+function familyHomeCard() {
+  if (backend.legacy || !backend.household) return '';
+  const h = backend.household;
+  const ago = (t) => {
+    const m = Math.round((Date.now() - new Date(t)) / 60000);
+    return m < 2 ? 'právě teď' : m < 60 ? `před ${m} min` : m < 1440 ? `před ${Math.round(m / 60)} h` : dateCz(t);
+  };
+  const fam = state.settings.family || [];
+  const devs = state.devices.map((d) => {
+    const m = fam.find((x) => x.id === d.member_id);
+    const me = d.user_id === backend.userId;
+    return `<div class="member">
+      <span class="avatar">${m ? avatarSvg(m) : '<span class="avatar-ph">📱</span>'}</span>
+      <div class="item-main"><div class="item-name">${esc(d.name || m?.name || 'Bez jména')}${me ? ' <span class="tag good">tento telefon</span>' : ''}</div>
+        <div class="small muted">${d.place ? esc(d.place) + ' · ' : ''}aktivní ${ago(d.last_seen)}</div></div>
+    </div>`;
+  }).join('');
+  const famLink = inviteLink(true), otherLink = inviteLink(false);
+  return `<div class="card">
+    <h2>🏠 Rodina ${esc(h.name)}</h2>
+    <div class="code-box"><span class="small muted">Kód pro připojení</span><b>${esc(h.invite_code)}</b></div>
+    <div class="row gap mt">
+      <a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(`Přidej se k naší rodině v Nákupním seznamu (kód ${h.invite_code}). Otevři odkaz (na iPhonu v Safari) a pak Sdílet → Přidat na plochu:
+` + famLink)}" target="_blank" rel="noopener">Pozvat do rodiny</a>
+      <button class="btn ghost" data-action="copy" data-text="${esc(famLink)}">Kopírovat odkaz</button>
+    </div>
+    <h3 class="sub">Telefony v rodině</h3>
+    ${devs || '<div class="small muted">Načítám…</div>'}
+    <details class="mt"><summary class="small muted">Další možnosti</summary>
+      <form class="row gap mt" data-form="family-rename">
+        <input id="fm-name" value="${esc(h.name)}" style="flex:1"><button class="btn ghost" type="submit">Přejmenovat</button>
+      </form>
+      <button class="btn ghost block" data-action="family-code">🔄 Vygenerovat nový kód <span class="small muted">(starý přestane platit)</span></button>
+      <div class="card inner mt">
+        <b>Pozvat jinou rodinu</b>
+        <p class="small muted">Známí si založí <b>vlastní</b> rodinu – vlastní seznam a recepty. Vaše data neuvidí, jen recepty, které nasdílíte 🌍.</p>
+        <div class="row gap">
+          <a class="btn wa sm" href="https://wa.me/?text=${encodeURIComponent('Zkus Nákupní seznam – po otevření si založ vlastní rodinu (na iPhonu otevři v Safari a pak Sdílet → Přidat na plochu):\n' + otherLink)}" target="_blank" rel="noopener">Poslat přes WhatsApp</a>
+          <button class="btn ghost sm" data-action="copy" data-text="${esc(otherLink)}">Kopírovat</button>
+        </div>
+      </div>
+      <button class="btn ghost block" data-action="family-leave">🚪 Odejít z rodiny (tento telefon)</button>
+    </details>
+  </div>`;
+}
+
 function viewNastaveni() {
   const c = loadConfig();
   const link = c.url && c.key ? `${location.origin}${location.pathname}#setup=${btoa(JSON.stringify({ url: c.url, key: c.key }))}` : '';
@@ -846,15 +982,17 @@ function viewNastaveni() {
   <button class="back" data-action="back">‹ Zpět</button>
   <h1 class="page">Nastavení</h1>
   ${!backend.isRemote ? pasteLinkCard() : ''}
+  ${familyHomeCard()}
   <form class="card" data-form="name">
     <h2>Kdo jsem</h2>
     <input id="st-name" value="${esc(c.name || '')}" placeholder="např. Marek">
     <button class="btn primary block" type="submit">Uložit jméno</button>
-    <p class="small muted">Druhý telefon pak vidí, kdo co odškrtl.</p>
+    <p class="small muted">Ostatní v rodině pak vidí, kdo co odškrtl.</p>
   </form>
   ${familyCard()}
   ${householdCard()}
-  <form class="card" data-form="supabase">
+  ${backend.legacy ? '' : '<details class="card"><summary class="small muted">Technické: propojení se serverem</summary>'}
+  <form class="${backend.legacy ? 'card' : 'mt'}" data-form="supabase">
     <h2>Propojení (Supabase)</h2>
     <p class="small muted">${backend.isRemote ? '🟢 Propojeno – seznam se sdílí mezi telefony.' : '⚪ Lokální režim – data jen v tomto telefonu.'}</p>
     <label class="lbl" for="st-url">Project URL</label>
@@ -864,7 +1002,8 @@ function viewNastaveni() {
     <button class="btn primary block" type="submit">Uložit a připojit</button>
     ${c.url ? `<button class="btn ghost block" type="button" data-action="disconnect">Odpojit</button>` : ''}
   </form>
-  ${link ? `<div class="card">
+  ${backend.legacy ? '' : '</details>'}
+  ${link && backend.legacy ? `<div class="card">
     <h2>Připojit druhý telefon</h2>
     <p class="small muted">Pošli tento odkaz manželce (obsahuje přístupový klíč – neposílej ho nikomu jinému). Na iPhonu otevřít v Safari → Sdílet → Přidat na plochu.</p>
     <div class="row gap">
@@ -1146,6 +1285,33 @@ const actions = {
   'req-place'(el) { actions.place(el); },
   'member-add'() { ui.member = { id: null, diet: 'vse', avoid: [], needs: [] }; render(); },
   'member-edit'(el) { ui.member = JSON.parse(JSON.stringify(state.settings.family.find((m) => m.id === el.dataset.id) || null)); render(); },
+  'open-inspiration'(el) { go('inspirace/' + el.dataset.id); },
+  async 'copy-recipe'(el) {
+    el.disabled = true;
+    const id = await backend.copyRecipe(el.dataset.id);
+    toast('Přidáno do vašich receptů ✓');
+    state.recipes = await backend.getRecipes();
+    go('recept/' + id);
+  },
+  async 'recipe-share'(el) {
+    const shared = !!el.dataset.on;
+    await backend.updateRecipe(el.dataset.id, { shared });
+    if (state.recipe?.id === el.dataset.id) state.recipe.shared = shared;
+    const r = state.recipes.find((x) => x.id === el.dataset.id); if (r) r.shared = shared;
+    render();
+    toast(shared ? 'Recept uvidí ostatní rodiny v Inspiraci 🌍' : 'Recept už nesdílíte');
+  },
+  async 'family-code'() {
+    if (!confirm('Vygenerovat nový kód? Starý kód a staré pozvánky přestanou fungovat (připojené telefony zůstanou).')) return;
+    const code = await backend.renewFamilyCode();
+    render(); toast('Nový kód: ' + code);
+  },
+  async 'family-leave'() {
+    if (!confirm(`Opravdu odpojit tento telefon od rodiny ${backend.household?.name || ''}? Data rodiny zůstanou ostatním, tento telefon je přestane vidět.`)) return;
+    await backend.leaveFamily();
+    const c = loadConfig(); delete c.memberId; delete c.pendingCode; saveConfig(c);
+    go('seznam'); render();
+  },
   'member-cancel'() { ui.member = null; ui.lookOpen = false; render(); },
   look(el) {
     const m = collectMember();
@@ -1211,6 +1377,7 @@ const actions = {
   },
   place(el) {
     const c = loadConfig(); c.place = el.dataset.place; saveConfig(c);
+    backend.updateDevice({ place: c.place });
     filterPantry(); render();
   },
   async 'place-add'() {
@@ -1360,6 +1527,7 @@ const forms = {
     if (_me) { c.memberId = m.id; if (m.name) c.name = m.name; }
     else if (c.memberId === m.id) delete c.memberId;
     saveConfig(c);
+    backend.updateDevice({ member_id: c.memberId || null, name: c.name || null });
     ui.member = null; ui.lookOpen = false; render(); toast('Uloženo ✓');
   },
   async household() {
@@ -1412,8 +1580,30 @@ const forms = {
     t.value = '';
     render();
   },
+  async 'family-join'() {
+    const name = document.getElementById('vt-name').value.trim();
+    if (!name) { document.getElementById('vt-name').focus(); return toast('Napiš, jak ti říkají'); }
+    await backend.joinFamily(document.getElementById('vt-code').value, name);
+    const c = loadConfig(); c.name = name; delete c.pendingCode; delete c.memberId; saveConfig(c);
+    toast(`Vítej v rodině ${backend.household.name} ✓`);
+    go('seznam'); await refresh();
+  },
+  async 'family-create'() {
+    const name = document.getElementById('vt-name').value.trim();
+    if (!name) { document.getElementById('vt-name').focus(); return toast('Napiš, jak ti říkají'); }
+    await backend.createFamily(document.getElementById('vt-family').value, name);
+    const c = loadConfig(); c.name = name; delete c.pendingCode; delete c.memberId; saveConfig(c);
+    toast('Rodina založena ✓ Přidej členy rodiny a pozvi ostatní.', 5000);
+    go('nastaveni'); await refresh();
+  },
+  async 'family-rename'() {
+    const n = document.getElementById('fm-name').value.trim();
+    if (!n) return;
+    await backend.renameFamily(n); render(); toast('Přejmenováno');
+  },
   async name() {
     const c = loadConfig(); c.name = document.getElementById('st-name').value.trim(); saveConfig(c);
+    backend.updateDevice({ name: c.name || null });
     // propojený člen rodiny dostane stejné jméno
     const fam = state.settings?.family || [];
     if (c.name && c.memberId && fam.some((m) => m.id === c.memberId && m.name !== c.name)) {
@@ -1427,7 +1617,7 @@ const forms = {
     if (!cfg) return toast('Tohle není propojovací odkaz – zkopíruj celý odkaz z WhatsAppu', 5000);
     try {
       await testConnection(cfg.url, cfg.key);
-      const c = loadConfig(); c.url = cfg.url; c.key = cfg.key; saveConfig(c);
+      const c = loadConfig(); c.url = cfg.url; c.key = cfg.key; if (cfg.code) c.pendingCode = cfg.code; saveConfig(c);
       toast('Propojeno ✓'); setTimeout(() => location.reload(), 600);
     } catch (e) { toast('Nepodařilo se připojit: ' + e.message, 6000); }
   },
@@ -1504,7 +1694,7 @@ document.addEventListener('change', (e) => {
 function parseSetupLink(text) {
   const m = String(text || '').match(/setup=([^\s#&]+)/);
   if (!m) return null;
-  try { const { url, key } = JSON.parse(atob(decodeURIComponent(m[1]))); return url && key ? { url, key } : null; } catch { return null; }
+  try { const { url, key, code } = JSON.parse(atob(decodeURIComponent(m[1]))); return url && key ? { url, key, code } : null; } catch { return null; }
 }
 function pasteLinkCard() {
   return `<form class="card warn-card" data-form="paste-link">
@@ -1520,8 +1710,8 @@ function handleIncoming() {
   // propojovací odkaz #setup=...
   if (location.hash.startsWith('#setup=')) {
     try {
-      const { url, key } = JSON.parse(atob(decodeURIComponent(location.hash.slice(7))));
-      const c = loadConfig(); c.url = url; c.key = key; saveConfig(c);
+      const { url, key, code } = JSON.parse(atob(decodeURIComponent(location.hash.slice(7))));
+      const c = loadConfig(); c.url = url; c.key = key; if (code) c.pendingCode = code; saveConfig(c);
       history.replaceState(null, '', location.pathname + '#/nastaveni');
       sessionStorage.setItem('ns-joined', '1');
     } catch { toast('Neplatný propojovací odkaz'); }
@@ -1543,6 +1733,10 @@ async function start() {
   handleIncoming();
   backend = await createBackend();
   backend.subscribe(scheduleReload);
+  if (backend.device) {
+    const c = loadConfig();
+    backend.updateDevice({ name: c.name || backend.device.name || null, member_id: c.memberId || null, place: c.place || null });
+  }
   window.addEventListener('hashchange', () => { window.scrollTo({ top: 0 }); state.loaded = !['recept', 'upravit'].includes(route().name) && state.loaded; refresh(); });
   window.addEventListener('online', () => { backend.offline = false; refresh(); });
   window.addEventListener('offline', () => renderChrome(route().name));
@@ -1551,7 +1745,7 @@ async function start() {
   await refresh();
   if (sessionStorage.getItem('ns-joined')) {
     sessionStorage.removeItem('ns-joined');
-    toast(backend.isRemote ? 'Připojeno ke sdílenému seznamu ✓ Zadej své jméno.' : 'Připojení se nepovedlo');
+    if (!backend.needsFamily) toast(backend.isRemote ? 'Připojeno ke sdílenému seznamu ✓ Zadej své jméno.' : 'Připojení se nepovedlo');
   }
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
