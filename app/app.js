@@ -944,6 +944,7 @@ function familyHomeCard() {
       <span class="avatar">${m ? avatarSvg(m) : '<span class="avatar-ph">📱</span>'}</span>
       <div class="item-main"><div class="item-name">${esc(d.name || m?.name || 'Bez jména')}${me ? ' <span class="tag good">tento telefon</span>' : ''}</div>
         <div class="small muted">${d.place ? esc(d.place) + ' · ' : ''}aktivní ${ago(d.last_seen)}</div></div>
+      ${me ? `<button class="btn ghost sm" data-action="rename-me" aria-label="Změnit jméno">✏️</button>` : ''}
     </div>`;
   }).join('');
   const famLink = inviteLink(true), otherLink = inviteLink(false);
@@ -983,12 +984,12 @@ function viewNastaveni() {
   <h1 class="page">Nastavení</h1>
   ${!backend.isRemote ? pasteLinkCard() : ''}
   ${familyHomeCard()}
-  <form class="card" data-form="name">
+  ${backend.legacy ? `<form class="card" data-form="name">
     <h2>Kdo jsem</h2>
     <input id="st-name" value="${esc(c.name || '')}" placeholder="např. Marek">
     <button class="btn primary block" type="submit">Uložit jméno</button>
     <p class="small muted">Ostatní v rodině pak vidí, kdo co odškrtl.</p>
-  </form>
+  </form>` : ''}
   ${familyCard()}
   ${householdCard()}
   ${backend.legacy ? '' : '<details class="card"><summary class="small muted">Technické: propojení se serverem</summary>'}
@@ -1285,6 +1286,19 @@ const actions = {
   'req-place'(el) { actions.place(el); },
   'member-add'() { ui.member = { id: null, diet: 'vse', avoid: [], needs: [] }; render(); },
   'member-edit'(el) { ui.member = JSON.parse(JSON.stringify(state.settings.family.find((m) => m.id === el.dataset.id) || null)); render(); },
+  async 'rename-me'() {
+    const c = loadConfig();
+    const n = (prompt('Jak ti říkají? (uvidí to ostatní u odškrtnutých položek)', c.name || '') || '').trim();
+    if (!n || n === c.name) return;
+    c.name = n; saveConfig(c);
+    await backend.updateDevice({ name: n });
+    // propojený člen rodiny dostane stejné jméno
+    const fam = state.settings?.family || [];
+    if (c.memberId && fam.some((m) => m.id === c.memberId && m.name !== n)) {
+      await saveSettingsPatch({ family: fam.map((m) => (m.id === c.memberId ? { ...m, name: n } : m)) });
+    }
+    state.devices = await backend.getDevices(); render(); toast('Jméno změněno');
+  },
   'open-inspiration'(el) { go('inspirace/' + el.dataset.id); },
   async 'copy-recipe'(el) {
     el.disabled = true;
