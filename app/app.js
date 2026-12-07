@@ -198,7 +198,7 @@ function render() {
 }
 
 function renderChrome(name) {
-  document.querySelectorAll('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === name || (['recept', 'upravit'].includes(name) && a.dataset.tab === 'recepty') || (name === 'nakup' && a.dataset.tab === 'seznam')));
+  document.querySelectorAll('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === name || (['recept', 'upravit', 'pridat'].includes(name) && a.dataset.tab === 'recepty') || (name === 'nakup' && a.dataset.tab === 'seznam')));
   const left = state.items.filter((i) => !i.checked).length;
   const sugg = state.recipes.filter((r) => r.status === 'suggested').length;
   setBadge('seznam', state.plan ? left : 0);
@@ -508,7 +508,10 @@ function viewRecepty() {
     ? 'Žádné nové návrhy. Agent je přidá při příští přípravě seznamu.'
     : 'Nic tu není.';
   return `
-  <h1 class="page">Recepty</h1>
+  <div class="page-head">
+    <h1 class="page">Recepty</h1>
+    <a class="btn primary sm" href="#/pridat">＋ Přidat recept</a>
+  </div>
   <div class="segs">${tabs}</div>
   <input id="rc-search" class="search" data-keep data-input="recipe-search" placeholder="Hledat recept…" value="${esc(ui.recipeSearch)}">
   <div class="chips">${cats}</div>
@@ -799,6 +802,7 @@ function viewPridat() {
       ${x.message ? `<div class="small muted">${esc(x.message)}</div>` : ''}
     </div>`).join('');
   return `
+  <a class="back" href="#/recepty">‹ Recepty</a>
   <h1 class="page">Přidat recept</h1>
   <p class="muted pad-x">Co sem nahraješ, notebook přečte, přepočítá na 6 porcí a uloží mezi schválené recepty.</p>
 
