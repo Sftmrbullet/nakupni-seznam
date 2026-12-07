@@ -816,12 +816,14 @@ function viewPridat() {
       <span>Vyfotit / vybrat soubory</span>
     </label>
     <div id="ad-file-list" class="small muted"></div>
+    <p class="small muted">Ručně psaný recept na papíře? Stačí ho vyfotit – i víc stran najednou. Notebook přečte i rukopis.</p>
     <button class="btn primary block" type="submit">Nahrát</button>
   </form>
 
   <form class="card" data-form="add-text">
     <h2>📝 Text receptu</h2>
-    <textarea id="ad-text" data-keep rows="6" placeholder="Vlož text receptu…" required>${esc(pf.text || '')}</textarea>
+    <textarea id="ad-text" data-keep rows="6" placeholder="Vlož nebo nadiktuj text receptu…" required>${esc(pf.text || '')}</textarea>
+    <p class="small muted">🎤 Diktování: klepni do pole a pak na mikrofon na klávesnici (iPhone vpravo dole, Android nahoře). Nevadí, když to nebude úhledné – notebook si recept uspořádá.</p>
     <button class="btn primary block" type="submit">Uložit text</button>
   </form>
 
