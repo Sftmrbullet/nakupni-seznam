@@ -56,9 +56,19 @@ const NEEDS = {
 const thisYear = () => new Date().getFullYear();
 const ageOf = (m) => (m.birth_year ? thisYear() - m.birth_year : null);
 const ageGroup = (a) => (a == null ? '🙂' : a < 3 ? '👶' : a < 7 ? '🧒' : a < 15 ? '🧑‍🎓' : a < 70 ? '🧑' : '🧓');
+const GENDERS = { zena: 'Žena / dívka', muz: 'Muž / chlapec' };
+const avatarOf = (m) => {
+  const a = ageOf(m); const g = m.gender;
+  if (a == null) return g === 'zena' ? '👩' : g === 'muz' ? '👨' : '🙂';
+  if (a < 3) return '👶';
+  if (a < 15) return g === 'zena' ? '👧' : g === 'muz' ? '👦' : '🧒';
+  if (a < 70) return g === 'zena' ? '👩' : g === 'muz' ? '👨' : '🧑';
+  return g === 'zena' ? '👵' : g === 'muz' ? '👴' : '🧓';
+};
+const isMe = (m) => !!m?.id && loadConfig().memberId === m.id;
 const ageText = (a) => (a == null ? '' : a === 0 ? 'do 1 roku' : a === 1 ? '1 rok' : a < 5 ? `${a} roky` : `${a} let`);
-const needsFor = (a) => Object.entries(NEEDS).filter(([, n]) => a != null && a >= n.min && a <= n.max);
-const defaultNeeds = (a) => needsFor(a).filter(([, n]) => n.on && a >= n.on[0] && a <= n.on[1]).map(([k]) => k);
+const needsFor = (a, g) => Object.entries(NEEDS).filter(([k, n]) => a != null && a >= n.min && a <= n.max && !(k === 'tehotenstvi' && g === 'muz'));
+const defaultNeeds = (a, g) => needsFor(a, g).filter(([, n]) => n.on && a >= n.on[0] && a <= n.on[1]).map(([k]) => k);
 
 const DEFAULT_SETTINGS = {
   family: [],
@@ -880,7 +890,8 @@ const chipBox = (name, value, label, on) =>
 
 function memberSummary(m) {
   const a = ageOf(m);
-  const bits = [ageText(a), m.diet && m.diet !== 'vse' ? DIETS[m.diet] : '',
+  const bits = [m.gender === 'zena' ? (a != null && a < 15 ? 'dívka' : 'žena') : m.gender === 'muz' ? (a != null && a < 15 ? 'chlapec' : 'muž') : '',
+    ageText(a), m.diet && m.diet !== 'vse' ? DIETS[m.diet] : '',
     ...(m.avoid || []).map((k) => 'bez: ' + (AVOID[k] || k).replace(/ \(.*\)/, '').toLowerCase()),
     ...(m.needs || []).map((k) => NEEDS[k]?.label.replace(/ \(.*\)/, ''))].filter(Boolean);
   return bits.join(' · ');
@@ -888,12 +899,15 @@ function memberSummary(m) {
 
 function memberForm(m) {
   const a = ageOf(m);
-  const needs = needsFor(a);
+  const needs = needsFor(a, m.gender);
   return `<form class="member-form" data-form="member" id="mb-form">
     <div class="row gap">
       <div style="flex:2"><label class="lbl" for="mb-name">Jméno</label><input id="mb-name" data-keep name="name" value="${esc(m.name || '')}" placeholder="např. Anička"></div>
       <div style="flex:1"><label class="lbl" for="mb-age">Věk (roky)</label><input id="mb-age" data-keep name="age" type="number" inputmode="numeric" min="0" max="120" value="${a ?? ''}" placeholder="0 = miminko"></div>
     </div>
+    <label class="lbl" for="mb-gender">Pohlaví</label>
+    <select id="mb-gender" name="gender"><option value="">Neuvedeno</option>${Object.entries(GENDERS).map(([k, l]) => `<option value="${k}" ${m.gender === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+    <label class="check-row mt"><input type="checkbox" id="mb-me" ${isMe(m) || m._me ? 'checked' : ''}><span><b>Tohle jsem já</b> <span class="muted">(v tomto telefonu – u odškrtnutých položek uvidí ostatní tvé jméno)</span></span></label>
     <label class="lbl" for="mb-diet">Stravování</label>
     <select id="mb-diet" name="diet">${Object.entries(DIETS).map(([k, l]) => `<option value="${k}" ${(m.diet || 'vse') === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
     <label class="lbl">Nesmí / nejí (alergie, intolerance)</label>
@@ -916,13 +930,13 @@ function familyCard() {
   const editing = ui.member;
   const rows = fam.map((m) => editing && editing.id === m.id ? memberForm(editing) : `
     <div class="member link" data-action="member-edit" data-id="${esc(m.id)}">
-      <span class="avatar">${ageGroup(ageOf(m))}</span>
-      <div class="item-main"><div class="item-name">${esc(m.name || 'Bez jména')}</div>
+      <span class="avatar">${avatarOf(m)}</span>
+      <div class="item-main"><div class="item-name">${esc(m.name || 'Bez jména')}${isMe(m) ? ' <span class="tag good">já</span>' : ''}</div>
         <div class="small muted">${esc(memberSummary(m)) || 'klepni a doplň věk'}</div></div>
       <span class="muted">›</span>
     </div>`).join('');
   const goals = state.settings.diet_goals || [];
-  const portions = fam.length ? fam.reduce((s, m) => s + portionOf(ageOf(m)), 0) : null;
+  const portions = fam.length ? fam.reduce((s, m) => s + portionOfMember(m), 0) : null;
   return `<div class="card">
     <h2>👨‍👩‍👧 Rodina a strava</h2>
     <div class="small muted">Podle toho notebook volí jídla, porce, a co hlídat v akcích.</div>
@@ -939,13 +953,16 @@ function familyCard() {
 // dospělá porce = 1; děti a senioři méně (orientačně)
 const portionOf = (a) => (a == null ? 1 : a < 2 ? 0.3 : a < 4 ? 0.4 : a < 7 ? 0.5 : a < 11 ? 0.7 : a < 15 ? 0.9 : a < 70 ? 1 : 0.8);
 
+const portionOfMember = (m) => { const a = ageOf(m); return m.gender === 'muz' && a != null && a >= 15 && a < 70 ? 1.2 : portionOf(a); };
+
 function collectMember() {
   const f = document.getElementById('mb-form');
   const val = (n) => f.querySelector(`[name="${n}"]`).value.trim();
   const all = (n) => [...f.querySelectorAll(`input[name="${n}"]:checked`)].map((i) => i.value);
   const age = val('age');
   return { ...(ui.member || {}), name: val('name'), birth_year: age === '' ? null : thisYear() - Number(age),
-    diet: val('diet'), avoid: all('avoid'), needs: all('needs'), note: val('note') || null };
+    gender: val('gender') || null, diet: val('diet'), avoid: all('avoid'), needs: all('needs'), note: val('note') || null,
+    _me: f.querySelector('#mb-me').checked };
 }
 async function saveSettingsPatch(patch) {
   const value = { ...state.settings, ...patch };
@@ -1042,6 +1059,7 @@ const actions = {
   async 'member-del'() {
     const m = ui.member; if (!m || !confirm(`Odebrat ${m.name || 'člena'} z rodiny?`)) return;
     await saveSettingsPatch({ family: state.settings.family.filter((x) => x.id !== m.id) });
+    const c = loadConfig(); if (c.memberId === m.id) { delete c.memberId; saveConfig(c); }
     ui.member = null; render();
   },
   'req-mode'(el) { ui.req.mode = el.dataset.mode; render(); },
@@ -1233,12 +1251,18 @@ const forms = {
     } catch (e) { toast('Nahrání selhalo: ' + e.message, 5000); }
   },
   async member() {
-    const m = collectMember();
+    clearTimeout(memberTimer);
+    const { _me, ...m } = collectMember();
     if (!m.name && m.birth_year == null) return toast('Vyplň aspoň jméno nebo věk');
+    if (!m.id) m.id = 'm' + Date.now().toString(36);
     const fam = [...(state.settings.family || [])];
     const i = fam.findIndex((x) => x.id === m.id);
-    if (i >= 0) fam[i] = m; else fam.push({ ...m, id: m.id || 'm' + Date.now().toString(36) });
+    if (i >= 0) fam[i] = m; else fam.push(m);
     await saveSettingsPatch({ family: fam });
+    const c = loadConfig();
+    if (_me) { c.memberId = m.id; if (m.name) c.name = m.name; }
+    else if (c.memberId === m.id) delete c.memberId;
+    saveConfig(c);
     ui.member = null; render(); toast('Uloženo ✓');
   },
   async household() {
@@ -1336,17 +1360,25 @@ document.addEventListener('submit', (e) => {
 document.addEventListener('input', (e) => {
   if (e.target.dataset.input === 'recipe-search') { ui.recipeSearch = e.target.value; render(); }
 });
-document.addEventListener('change', (e) => {
-  // změna věku → nabídnout potřeby pro nový věk
-  if (e.target.id === 'mb-age') {
+// změna věku / pohlaví → nabídnout potřeby (při psaní, ne až při opuštění pole –
+// jinak by překreslení „spolklo“ kliknutí na Uložit)
+let memberTimer;
+document.addEventListener('input', (e) => {
+  if (e.target.id === 'mb-age' || e.target.id === 'mb-gender') { clearTimeout(memberTimer); memberTimer = setTimeout(updateMemberNeeds, 400); }
+});
+function updateMemberNeeds() {
+  if (!document.getElementById('mb-form')) return;
+  {
     const before = ageOf(ui.member || {});
     const m = collectMember();
     const a = ageOf(m);
-    const allowed = needsFor(a).map(([k]) => k);
+    const allowed = needsFor(a, m.gender).map(([k]) => k);
     m.needs = m.needs.filter((k) => allowed.includes(k));
-    if (!m.needs.length || before == null) m.needs = [...new Set([...m.needs, ...defaultNeeds(a)])];
+    if (!m.needs.length || before == null) m.needs = [...new Set([...m.needs, ...defaultNeeds(a, m.gender)])];
     ui.member = m; render();
   }
+}
+document.addEventListener('change', (e) => {
   if (e.target.closest('#goals-form')) {
     const goals = [...document.querySelectorAll('#goals-form input:checked')].map((i) => i.value);
     saveSettingsPatch({ diet_goals: goals }).then(() => toast('Uloženo ✓')).catch((err) => toast('Chyba: ' + err.message));

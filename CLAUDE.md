@@ -217,7 +217,8 @@ Jako výjimku smíš použít čerstvý návrh (suggested), pokud se výrazně h
 - Obchody jen z `stores` požadavku (`kdekoli` je vždy povolené).
 
 ### Rodina a strava (`settings.family`, `settings.diet_goals`)
-Každý člen: `{name, birth_year, diet, avoid[], needs[], note}` (věk = letošní rok − `birth_year`).
+Každý člen: `{name, birth_year, gender, diet, avoid[], needs[], note}` (věk = letošní rok − `birth_year`;
+`gender` = `zena`|`muz`|null – muž 15–69 let má porci 1,2, jinak podle věku níže).
 - **Porce**: místo pevných 6 porcí sečti rodinu – dospělý 1, dítě < 2 let 0,3, 2–3 roky 0,4, 4–6 let 0,5,
   7–10 let 0,7, 11–14 let 0,9, 70+ let 0,8 (appka ukazuje stejný součet). Recepty v DB zůstávají na 6 porcí,
   na seznamu množství přepočítej (a zaokrouhli na balení). Prázdná rodina → `data/config.json` (2 dospělí, děti 1, 4, 6).
