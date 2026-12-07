@@ -18,7 +18,7 @@ create table if not exists recipes (
   title         text not null,
   category      text not null check (category in
                   ('lusteniny','testoviny','ryba','drubez','maso',
-                   'vegetarianske','polevka','obiloviny')),
+                   'vegetarianske','polevka','obiloviny','moucnik')),
   cuisine       text check (cuisine in
                   ('ceska','francouzska','italska','asijska','jina')),
   servings      int  not null default 6,           -- dospělé porce
@@ -194,6 +194,12 @@ alter table plan_requests add column if not exists mode      text not null defau
 alter table plan_requests add column if not exists breakfast boolean not null default false;  -- přidat snídaně + svačiny
 alter table plan_requests add column if not exists stock_up  boolean not null default true;   -- nabídnout zásoby (trvanlivé, drogerie)
 alter table plan_requests add column if not exists stores    text[];                           -- obchody pro tento nákup
+alter table plan_requests add column if not exists baking    boolean not null default false;  -- přidat pečení / moučník
+
+-- kategorie „moucnik“ (pečení, moučníky) i u databází založených dřív
+alter table recipes drop constraint if exists recipes_category_check;
+alter table recipes add constraint recipes_category_check check (category in
+  ('lusteniny','testoviny','ryba','drubez','maso','vegetarianske','polevka','obiloviny','moucnik'));
 
 -- nastavení domácnosti (jeden řádek key='household', value = JSON z appky)
 create table if not exists settings (

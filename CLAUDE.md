@@ -51,6 +51,7 @@ node agent/db.mjs requests
 Požadavek z appky má `meals` (počet jídel), `shop_date` (kdy jedou nakupovat), `note` (přání, např. „chuť na rizoto“) a od v2 i:
 - `mode` – `normal` (šetřit, ale nejlepší poměr cena/kvalita/živiny/pestrost) nebo `economy` (co nejlevněji – viz krok 5),
 - `breakfast` – přidat **snídaně a svačiny** (viz krok 6),
+- `baking` – přidat **pečení / moučník** (viz krok 6 → Pečení),
 - `stock_up` – nabídnout **výhodné zásoby** trvanlivých věcí a drogerie (viz krok 6),
 - `stores` – obchody, kde tentokrát chtějí nakoupit (jen tam!). Když je `null`, ber `stores` z nastavení.
 - `place` – ve kterém domově budou vařit (`settings.places`, výchozí „Domov“). **Zásoby ber jen z tohoto místa**
@@ -105,7 +106,7 @@ Když to nejde přečíst: `inbox-status <id> error - "Důvod česky"` (uživate
 ```json
 {
   "title": "Název česky",
-  "category": "lusteniny|testoviny|ryba|drubez|maso|vegetarianske|polevka|obiloviny",
+  "category": "lusteniny|testoviny|ryba|drubez|maso|vegetarianske|polevka|obiloviny|moucnik",
   "cuisine": "ceska|francouzska|italska|asijska|jina",
   "servings": 6,
   "time_min": 40,
@@ -261,6 +262,16 @@ Přidej běžné věci na snídaně a svačiny na dny do příštího nákupu (2
 Typicky kupují: šunka, sýry (plátkový, eidam, cottage/tvaroh), pečivo (celozrnné), mléko, vejce, bílé jogurty, ovocné kapsičky,
 listový salát, zelenina na svačinu (okurka, paprika, mrkev, cherry rajčata), ovoce, máslo, pomazánky, ovesné vločky.
 Odečti, co mají doma (`pantry`). I tady hledej akce a ověřuj slevy, stejně jako u jídel.
+
+### Pečení / moučník (`baking: true`; když chybí sloupec, poznámka „Přidat pečení / moučník“)
+Přidej **jeden moučník nebo pečení navíc** k počtu jídel (`meals` se tím nemění). Recepty mají `category: "moucnik"`
+(buchta, koláč, muffiny, bábovka, perník, ovesné sušenky, banánový chlebník, domácí pečivo…).
+- Vyber ze schválených `moucnik` receptů (stejné pravidlo „nevracet se“), nebo jeden navrhni a ulož jako `suggested`.
+- **Zdravější varianta**: celozrnná / špaldová mouka, ovesné vločky, ovoce a zelenina (jablka, banány, mrkev, dýně),
+  ořechy a semínka (pozor na alergie), cukru co nejméně – vhodné pro děti 1, 4, 6 let (roční dítě: bez ořechů vcelku, bez medu).
+- Využij, co je v akci a co mají doma (`pantry` – mouka, vejce, máslo bývají doma → `check_home`).
+- V plánu ho dej do `meals` jako samostatnou položku s `"category": "moucnik"` a `why`; suroviny na seznam s
+  `for_recipes: ["<název moučníku>"]`. Do pravidel pestrosti a vlákniny pro hlavní jídla se nepočítá.
 
 ### Přidaný cukr (`settings.allow_added_sugar`)
 Když je `false` (výchozí): u ovocných a dětských produktů (kapsičky, přesnídávky, jogurty, müsli, cereálie, džusy,

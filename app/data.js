@@ -316,7 +316,16 @@ class SupabaseBackend {
   async getInbox() {
     return this.q(this.client.from('recipe_inbox').select('*').order('created_at', { ascending: false }).limit(30), 'inbox');
   }
-  async addRequest(r) { await this.q(this.client.from('plan_requests').insert(r)); }
+  async addRequest(r) {
+    try { await this.q(this.client.from('plan_requests').insert(r)); }
+    catch (e) {
+      // databáze ještě bez sloupce „baking“ → přání pošli v poznámce
+      if (!/baking/.test(e.message || '')) throw e;
+      const { baking, ...rest } = r;
+      if (baking) rest.note = [rest.note, 'Přidat pečení / moučník'].filter(Boolean).join(' · ');
+      await this.q(this.client.from('plan_requests').insert(rest));
+    }
+  }
   async getRequests() {
     return this.q(this.client.from('plan_requests').select('*').order('created_at', { ascending: false }).limit(10), 'requests');
   }

@@ -26,7 +26,7 @@ const KEY = process.env.SUPABASE_KEY || '';
 
 const STORES = ['lidl', 'kaufland', 'albert', 'billa', 'penny', 'tesco', 'globus', 'norma', 'coop', 'delmart',
   'dm', 'rossmann', 'teta', 'rohlik', 'kosik', 'kdekoli'];
-const CATEGORIES = ['lusteniny', 'testoviny', 'ryba', 'drubez', 'maso', 'vegetarianske', 'polevka', 'obiloviny'];
+const CATEGORIES = ['lusteniny', 'testoviny', 'ryba', 'drubez', 'maso', 'vegetarianske', 'polevka', 'obiloviny', 'moucnik'];
 const CUISINES = ['ceska', 'francouzska', 'italska', 'asijska', 'jina'];
 const VERDICTS = ['super', 'dobra', 'mala', 'fiktivni', 'bez_akce'];
 const STORE_LABEL = { kaufland: 'Kaufland', lidl: 'Lidl', billa: 'Billa', norma: 'Norma', albert: 'Albert', penny: 'Penny',
@@ -36,7 +36,7 @@ const DEFAULT_SETTINGS = {
   stores: ['lidl', 'kaufland', 'billa', 'norma', 'dm', 'rossmann', 'teta'],
   appliances: ['mycka', 'pracka', 'susicka', 'kavovar', 'drogerie', 'uklid'],
   family: [], diet_goals: [],
-  allow_added_sugar: false, places: ['Domov'], default_mode: 'normal', breakfast_default: true, stock_up_default: true,
+  allow_added_sugar: false, places: ['Domov'], default_mode: 'normal', breakfast_default: true, baking_default: false, stock_up_default: true,
 };
 
 function die(msg) { console.error('CHYBA: ' + msg); process.exit(1); }
