@@ -903,6 +903,35 @@ function inviteLink(withCode) {
   return `${location.origin}${location.pathname}#setup=${btoa(JSON.stringify(data))}`;
 }
 
+// zpráva s odkazem a návodem (rodina = připojit se ke kódu, jinak založit vlastní rodinu)
+function inviteText(toFamily) {
+  const h = backend.household;
+  const link = inviteLink(toFamily);
+  const head = toFamily
+    ? `🥕 Přidej se k naší rodině v appce Nákupní seznam (${h.name}). Budeme mít společný nákupní seznam, recepty a zásoby.\n\nKód rodiny: *${h.invite_code}*`
+    : '🥕 Zkus appku Nákupní seznam – podle akcí v letácích sestaví pestrý jídelníček a nákupní seznam rozdělený podle obchodů (zdarma, ověřuje i fiktivní slevy).';
+  const finish = toFamily
+    ? `Na obrazovce „Vítej“ napiš své jméno a dej *Připojit se* (kód ${h.invite_code} se vyplní sám, případně ho opiš). Pak v ⚙︎ Nastavení → Rodina a strava otevři svůj profil a zaškrtni *Tohle jsem já*.`
+    : 'Na obrazovce „Vítej“ napiš své jméno a dej *Založit novou rodinu*. Pak v ⚙︎ Nastavení přidej členy rodiny (u sebe zaškrtni *Tohle jsem já*) a obchody, kde nakupuješ.';
+  return `${head}
+
+Odkaz:
+${link}
+
+📱 *iPhone*
+1. Podrž prst na odkazu výš → *Kopírovat*.
+2. Otevři ho v *Safari* (ne ve WhatsAppu) → *Sdílet* → *Přidat na plochu*.
+3. Otevři appku ikonou 🥕 na ploše → klepni na oranžový pruh „Telefon není propojený“ → vlož odkaz → *Propojit*.${toFamily ? `
+(Když už appku na ploše máš, stačí ji otevřít a na obrazovce „Vítej“ zadat kód ${h.invite_code}.)` : ''}
+
+🤖 *Android*
+1. Otevři odkaz v *Chromu* → menu ⋮ → *Přidat na plochu / Instalovat aplikaci*.
+2. Otevři appku ikonou na ploše.
+
+${finish}
+Appku vždy otevírej ikonou na ploše.`;
+}
+
 function viewVitej() {
   const c = loadConfig();
   const code = c.pendingCode || '';
@@ -947,15 +976,17 @@ function familyHomeCard() {
       ${me ? `<button class="btn ghost sm" data-action="rename-me" aria-label="Změnit jméno">✏️</button>` : ''}
     </div>`;
   }).join('');
-  const famLink = inviteLink(true), otherLink = inviteLink(false);
+  const famMsg = inviteText(true), otherMsg = inviteText(false);
+  const shareBtns = (msg, cls = '') => `
+      <a class="btn wa ${cls}" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">WhatsApp</a>
+      <button class="btn ghost ${cls}" data-action="share-text" data-text="${esc(msg)}">Sdílet…</button>
+      <button class="btn ghost ${cls}" data-action="copy" data-text="${esc(msg)}">Kopírovat</button>`;
   return `<div class="card">
     <h2>🏠 Rodina ${esc(h.name)}</h2>
     <div class="code-box"><span class="small muted">Kód pro připojení</span><b>${esc(h.invite_code)}</b></div>
-    <div class="row gap mt">
-      <a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(`Přidej se k naší rodině v Nákupním seznamu (kód ${h.invite_code}). Otevři odkaz (na iPhonu v Safari) a pak Sdílet → Přidat na plochu:
-` + famLink)}" target="_blank" rel="noopener">Pozvat do rodiny</a>
-      <button class="btn ghost" data-action="copy" data-text="${esc(famLink)}">Kopírovat odkaz</button>
-    </div>
+    <h3 class="sub">Pozvat do rodiny</h3>
+    <p class="small muted">Pošle odkaz, kód a návod pro iPhone i Android. Kontakt vybereš ve WhatsAppu.</p>
+    <div class="row gap">${shareBtns(famMsg)}</div>
     <h3 class="sub">Telefony v rodině</h3>
     ${devs || '<div class="small muted">Načítám…</div>'}
     <details class="mt"><summary class="small muted">Další možnosti</summary>
@@ -965,11 +996,9 @@ function familyHomeCard() {
       <button class="btn ghost block" data-action="family-code">🔄 Vygenerovat nový kód <span class="small muted">(starý přestane platit)</span></button>
       <div class="card inner mt">
         <b>Pozvat jinou rodinu</b>
-        <p class="small muted">Známí si založí <b>vlastní</b> rodinu – vlastní seznam a recepty. Vaše data neuvidí, jen recepty, které nasdílíte 🌍.</p>
-        <div class="row gap">
-          <a class="btn wa sm" href="https://wa.me/?text=${encodeURIComponent('Zkus Nákupní seznam – po otevření si založ vlastní rodinu (na iPhonu otevři v Safari a pak Sdílet → Přidat na plochu):\n' + otherLink)}" target="_blank" rel="noopener">Poslat přes WhatsApp</a>
-          <button class="btn ghost sm" data-action="copy" data-text="${esc(otherLink)}">Kopírovat</button>
-        </div>
+        <p class="small muted">Známí si založí <b>vlastní</b> rodinu – vlastní seznam a recepty. Vaše data neuvidí, jen recepty, které nasdílíte 🌍.
+          Zpráva obsahuje odkaz i návod.</p>
+        <div class="row gap">${shareBtns(otherMsg, 'sm')}</div>
       </div>
       <button class="btn ghost block" data-action="family-leave">🚪 Odejít z rodiny (tento telefon)</button>
     </details>
@@ -1286,6 +1315,11 @@ const actions = {
   'req-place'(el) { actions.place(el); },
   'member-add'() { ui.member = { id: null, diet: 'vse', avoid: [], needs: [] }; render(); },
   'member-edit'(el) { ui.member = JSON.parse(JSON.stringify(state.settings.family.find((m) => m.id === el.dataset.id) || null)); render(); },
+  async 'share-text'(el) {
+    const text = el.dataset.text;
+    if (navigator.share) { try { await navigator.share({ text }); } catch {} return; }
+    await navigator.clipboard.writeText(text); toast('Zkopírováno – vlož do zprávy');
+  },
   async 'rename-me'() {
     const c = loadConfig();
     const n = (prompt('Jak ti říkají? (uvidí to ostatní u odškrtnutých položek)', c.name || '') || '').trim();
