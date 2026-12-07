@@ -239,6 +239,7 @@ class SupabaseBackend {
   }
   async getInspiration() { return this.legacy ? [] : this.q(this.client.rpc('inspiration'), 'inspiration'); }
   async copyRecipe(id) { return this.rpc('copy_recipe', { p_id: id }); }
+  async dismissRecipe(id) { return this.rpc('dismiss_recipe', { p_id: id }); }
 
   async getPlans() {
     return this.q(this.client.from('plans').select('id,title,status,shop_date,meals,est_total,est_savings,created_at')

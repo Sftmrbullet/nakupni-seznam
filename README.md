@@ -101,8 +101,8 @@ node agent/watch.mjs
 
 Každý telefon je samostatný uživatel (anonymní přihlášení, bez e-mailu). Po prvním otevření si telefon
 **založí rodinu**, nebo se **připojí kódem** (Nastavení → Rodina → Pozvat do rodiny). Každá rodina má vlastní
-seznam, recepty, zásoby a nastavení a ostatní rodiny je nevidí. Recepty označené 🌍 vidí ostatní v **Recepty →
-Inspirace** a můžou si je zkopírovat. Seznamy všem rodinám připravuje agent na notebooku (`--hh`, viz CLAUDE.md).
+seznam, recepty, zásoby a nastavení a ostatní rodiny je nevidí. Schválené recepty každé rodiny se ostatním
+nabízí v **Recepty → Návrhy** (kromě 14 výchozích); co schválí, zkopíruje se jim do **Mé / Naše recepty**. Seznamy všem rodinám připravuje agent na notebooku (`--hh`, viz CLAUDE.md).
 
 Zapnutí (jednorázově):
 1. Supabase → **Authentication → Sign In / Providers → Allow anonymous sign-ins** = zapnout.

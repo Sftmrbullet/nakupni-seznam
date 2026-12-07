@@ -167,8 +167,8 @@ async function loadData() {
       })());
     }
     if (r.name === 'pridat') jobs.push(backend.getInbox().then((x) => (state.inbox = x)));
-    if (r.name === 'recepty' || r.name === 'inspirace') jobs.push(backend.getInspiration().then((x) => (state.inspiration = x)).catch(() => (state.inspiration = [])));
-    if (r.name === 'nastaveni') jobs.push(backend.getDevices().then((x) => (state.devices = x)).catch(() => (state.devices = [])));
+    jobs.push(backend.getInspiration().then((x) => (state.inspiration = x)).catch(() => (state.inspiration = [])));
+    if (['nastaveni', 'recepty'].includes(r.name)) jobs.push(backend.getDevices().then((x) => (state.devices = x)).catch(() => (state.devices = [])));
     await Promise.all(jobs);
     filterPantry();
   } catch (e) {
@@ -211,7 +211,7 @@ function render() {
 function renderChrome(name) {
   document.querySelectorAll('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === name || (['recept', 'upravit', 'pridat', 'inspirace'].includes(name) && a.dataset.tab === 'recepty') || (name === 'nakup' && a.dataset.tab === 'seznam')));
   const left = state.items.filter((i) => !i.checked).length;
-  const sugg = state.recipes.filter((r) => r.status === 'suggested').length;
+  const sugg = state.recipes.filter((r) => r.status === 'suggested').length + (state.inspiration || []).length;
   setBadge('seznam', state.plan ? left : 0);
   setBadge('recepty', sugg);
   const pill = document.getElementById('mode');
@@ -498,31 +498,36 @@ function recipeCard(r) {
   return `<div class="card recipe">
     <div class="link" data-action="open-recipe" data-id="${r.id}">
       <div class="meal-cat">${esc(CATEGORIES[r.category] || r.category)}${r.cuisine ? ` · ${esc(CUISINES[r.cuisine] || r.cuisine)}` : ''}</div>
-      <div class="meal-title">${esc(r.title)}${r.shared ? ' <span class="tag good" title="Sdíleno s ostatními rodinami">🌍</span>' : ''}</div>
+      <div class="meal-title">${esc(r.title)}</div>
       <div class="small muted">${[r.time_min ? `${r.time_min} min` : '', FIBER[r.fiber] || '', r.plant_count ? `${r.plant_count} rostlin` : '', r.source_author ? `@${esc(r.source_author)}` : '']
         .filter(Boolean).join(' · ')}</div>
     </div>${actions}
   </div>`;
 }
 
+// „Mé recepty“ pro rodinu s jedním členem, jinak „Naše recepty“
+function ourRecipesLabel() {
+  const n = (state.settings.family || []).length || state.devices.length || 2;
+  return n <= 1 ? 'Mé recepty' : 'Naše recepty';
+}
+
 function viewRecepty() {
   const by = (s) => state.recipes.filter((r) => r.status === s);
-  const tabList = [['suggested', 'Návrhy'], ['approved', 'Schválené'], ['rejected', 'Zamítnuté']];
-  if (!backend.legacy) tabList.push(['inspirace', 'Inspirace']);
-  if (ui.recipeTab === 'inspirace' && backend.legacy) ui.recipeTab = 'approved';
+  const tabList = [['suggested', 'Návrhy'], ['approved', ourRecipesLabel()], ['rejected', 'Zamítnuté']];
+  if (!['suggested', 'approved', 'rejected'].includes(ui.recipeTab)) ui.recipeTab = 'suggested';
   const tabs = tabList
-    .map(([k, l]) => `<button class="seg ${ui.recipeTab === k ? 'on' : ''}" data-action="recipe-tab" data-tab="${k}">${l} <b>${k === 'inspirace' ? state.inspiration.length : by(k).length}</b></button>`).join('');
+    .map(([k, l]) => `<button class="seg ${ui.recipeTab === k ? 'on' : ''}" data-action="recipe-tab" data-tab="${k}">${l} <b>${k === 'suggested' ? by(k).length + state.inspiration.length : by(k).length}</b></button>`).join('');
   const q = ui.recipeSearch.trim().toLowerCase();
-  let list = ui.recipeTab === 'inspirace' ? state.inspiration : by(ui.recipeTab);
-  if (ui.recipeCat !== 'vse') list = list.filter((r) => r.category === ui.recipeCat);
-  if (q) list = list.filter((r) => (r.title + ' ' + (r.tags || []).join(' ') + ' ' + (r.source_author || '')).toLowerCase().includes(q));
+  let list = by(ui.recipeTab);
+  let others = ui.recipeTab === 'suggested' ? state.inspiration : [];
+  if (ui.recipeCat !== 'vse') { list = list.filter((r) => r.category === ui.recipeCat); others = others.filter((r) => r.category === ui.recipeCat); }
+  const hit = (r) => (r.title + ' ' + (r.tags || []).join(' ') + ' ' + (r.source_author || '') + ' ' + (r.family || '')).toLowerCase().includes(q);
+  if (q) { list = list.filter(hit); others = others.filter(hit); }
   const cats = ['vse', ...Object.keys(CATEGORIES)].map((c) =>
     `<button class="chip ${ui.recipeCat === c ? 'on' : ''}" data-action="recipe-cat" data-cat="${c}">${c === 'vse' ? 'Vše' : esc(CATEGORIES[c])}</button>`).join('');
   const empty = ui.recipeTab === 'suggested'
-    ? 'Žádné nové návrhy. Agent je přidá při příští přípravě seznamu.'
-    : ui.recipeTab === 'inspirace'
-      ? 'Zatím žádná jiná rodina nesdílí recepty. Svůj recept nasdílíš v jeho detailu tlačítkem 🌍.'
-      : 'Nic tu není.';
+    ? 'Žádné nové návrhy. Přibývají od notebooku při přípravě seznamu a z receptů ostatních rodin.'
+    : 'Nic tu není.';
   return `
   <div class="page-head">
     <h1 class="page">Recepty</h1>
@@ -531,8 +536,11 @@ function viewRecepty() {
   <div class="segs">${tabs}</div>
   <input id="rc-search" class="search" data-keep data-input="recipe-search" placeholder="Hledat recept…" value="${esc(ui.recipeSearch)}">
   <div class="chips">${cats}</div>
-  ${ui.recipeTab === 'inspirace' ? '<p class="small muted pad-x">Recepty, které nasdílely jiné rodiny. Klepni a přidej si je k sobě.</p>' : ''}
-  ${list.map(ui.recipeTab === 'inspirace' ? inspirationCard : recipeCard).join('') || `<div class="muted pad">${empty}</div>`}`;
+  ${list.map(recipeCard).join('')}
+  ${others.length ? `<h3 class="sub pad-x">👪 Od ostatních rodin</h3>
+    <p class="small muted pad-x">Schválené recepty jiných rodin. Co schválíš, přibude do ${ourRecipesLabel() === 'Mé recepty' ? 'Mých' : 'Našich'} receptů.</p>
+    ${others.map(inspirationCard).join('')}` : ''}
+  ${list.length || others.length ? '' : `<div class="muted pad">${empty}</div>`}`;
 }
 
 function inspirationCard(r) {
@@ -545,27 +553,29 @@ function inspirationCard(r) {
     </div>
     <div class="row gap mt">${have
       ? `<a class="btn ghost sm" href="#/recept/${have.id}">✓ Máte ho – otevřít</a>`
-      : `<button class="btn primary sm" data-action="copy-recipe" data-id="${r.id}">＋ Přidat k nám</button>`}</div>
+      : `<button class="btn primary sm" data-action="copy-recipe" data-id="${r.id}">✓ Schválit</button>
+         <button class="btn ghost sm" data-action="dismiss-recipe" data-id="${r.id}">✕ Nechci</button>`}</div>
   </div>`;
 }
 
 function viewInspirace(id) {
   const r = state.inspiration.find((x) => x.id === id);
-  if (!r) return state.loaded ? `<button class="back" data-action="back">‹ Zpět</button><div class="empty">Recept už není sdílený.</div>` : `<div class="empty">Načítám…</div>`;
+  if (!r) return state.loaded ? `<button class="back" data-action="back">‹ Zpět</button><div class="empty">Tento návrh už tu není.</div>` : `<div class="empty">Načítám…</div>`;
   const have = state.recipes.find((x) => x.copied_from === r.id);
   const ings = (r.ingredients || []).map((i) => `<li><span class="amt">${i.amount != null && i.unit !== 'x' ? esc(i.amount) + ' ' + esc(i.unit || '') : ''}</span>
       <span>${esc(i.name)}${i.note ? ` <span class="muted">(${esc(i.note)})</span>` : ''}</span></li>`).join('');
   return `
-  <button class="back" data-action="back">‹ Inspirace</button>
+  <button class="back" data-action="back">‹ Návrhy</button>
   <div class="card">
     <div class="meal-cat">${esc(CATEGORIES[r.category] || r.category)}${r.cuisine ? ` · ${esc(CUISINES[r.cuisine] || r.cuisine)}` : ''}</div>
     <h1>${esc(r.title)}</h1>
-    <div class="small muted">👪 Sdílí rodina ${esc(r.family)} · ${[`${r.servings || 6} porcí`, r.time_min ? `${r.time_min} min` : '', FIBER[r.fiber] || '']
+    <div class="small muted">👪 Návrh od rodiny ${esc(r.family)} · ${[`${r.servings || 6} porcí`, r.time_min ? `${r.time_min} min` : '', FIBER[r.fiber] || '']
       .filter(Boolean).join(' · ')}</div>
     ${r.source_url ? `<div class="small mt"><a href="${esc(r.source_url)}" target="_blank" rel="noopener">Zdroj${r.source_author ? ': ' + esc(r.source_author) : ''} ↗</a></div>` : ''}
     <div class="row gap mt">${have
       ? `<a class="btn ghost" href="#/recept/${have.id}">✓ Máte ho v receptech – otevřít</a>`
-      : `<button class="btn primary" data-action="copy-recipe" data-id="${r.id}">＋ Přidat do našich receptů</button>`}</div>
+      : `<button class="btn primary" data-action="copy-recipe" data-id="${r.id}">✓ Schválit – přidat do ${ourRecipesLabel() === 'Mé recepty' ? 'Mých' : 'Našich'} receptů</button>
+         <button class="btn ghost" data-action="dismiss-recipe" data-id="${r.id}">✕ Nechci</button>`}</div>
   </div>
   ${r.kid_notes ? `<div class="card kid">👶 ${esc(r.kid_notes)}</div>` : ''}
   <div class="card"><h2>Suroviny</h2><ul class="ings">${ings}</ul></div>
@@ -582,8 +592,7 @@ function viewRecept(id) {
   const btn = (status, label, cls = 'ghost') => `<button class="btn ${cls} sm" data-action="recipe-status" data-id="${r.id}" data-status="${status}">${label}</button>`;
   const actions = {
     suggested: btn('approved', '✓ Schválit', 'primary') + btn('rejected', '✕ Zamítnout'),
-    approved: (backend.legacy ? '' : `<button class="btn ${r.shared ? 'primary' : 'ghost'} sm" data-action="recipe-share" data-id="${r.id}" data-on="${r.shared ? '' : '1'}">🌍 ${r.shared ? 'Sdíleno s ostatními rodinami' : 'Sdílet s ostatními rodinami'}</button>`)
-      + btn('archived', 'Odebrat z receptů'),
+    approved: btn('archived', 'Odebrat z receptů'),
     rejected: btn('approved', 'Přece jen schválit'),
     archived: btn('approved', 'Vrátit do receptů'),
   }[r.status] || '';
@@ -860,7 +869,7 @@ function viewPridat() {
   return `
   <a class="back" href="#/recepty">‹ Recepty</a>
   <h1 class="page">Přidat recept</h1>
-  <p class="muted pad-x">Co sem nahraješ, notebook přečte, přepočítá na 6 porcí a uloží mezi schválené recepty.</p>
+  <p class="muted pad-x">Co sem nahraješ, notebook přečte, přepočítá na 6 porcí a uloží do ${esc(ourRecipesLabel())}.</p>
 
   <form class="card" data-form="add-url">
     <h2>🔗 Odkaz (Instagram, web)</h2>
@@ -996,7 +1005,7 @@ function familyHomeCard() {
       <button class="btn ghost block" data-action="family-code">🔄 Vygenerovat nový kód <span class="small muted">(starý přestane platit)</span></button>
       <div class="card inner mt">
         <b>Pozvat jinou rodinu</b>
-        <p class="small muted">Známí si založí <b>vlastní</b> rodinu – vlastní seznam a recepty. Vaše data neuvidí, jen recepty, které nasdílíte 🌍.
+        <p class="small muted">Známí si založí <b>vlastní</b> rodinu – vlastní seznam a recepty. Vaše seznamy a zásoby neuvidí – jen vaše schválené recepty jim chodí jako návrhy (a jejich vám).
           Zpráva obsahuje odkaz i návod.</p>
         <div class="row gap">${shareBtns(otherMsg, 'sm')}</div>
       </div>
@@ -1344,17 +1353,15 @@ const actions = {
   async 'copy-recipe'(el) {
     el.disabled = true;
     const id = await backend.copyRecipe(el.dataset.id);
-    toast('Přidáno do vašich receptů ✓');
+    toast(`Schváleno ✓ – je v ${ourRecipesLabel() === 'Mé recepty' ? 'Mých' : 'Našich'} receptech`);
     state.recipes = await backend.getRecipes();
     go('recept/' + id);
   },
-  async 'recipe-share'(el) {
-    const shared = !!el.dataset.on;
-    await backend.updateRecipe(el.dataset.id, { shared });
-    if (state.recipe?.id === el.dataset.id) state.recipe.shared = shared;
-    const r = state.recipes.find((x) => x.id === el.dataset.id); if (r) r.shared = shared;
-    render();
-    toast(shared ? 'Recept uvidí ostatní rodiny v Inspiraci 🌍' : 'Recept už nesdílíte');
+  async 'dismiss-recipe'(el) {
+    await backend.dismissRecipe(el.dataset.id);
+    state.inspiration = state.inspiration.filter((x) => x.id !== el.dataset.id);
+    if (route().name === 'inspirace') history.back(); else render();
+    toast('Návrh skryt – znovu se nenabídne');
   },
   async 'family-code'() {
     if (!confirm('Vygenerovat nový kód? Starý kód a staré pozvánky přestanou fungovat (připojené telefony zůstanou).')) return;

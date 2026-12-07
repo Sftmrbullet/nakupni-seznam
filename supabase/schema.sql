@@ -514,5 +514,74 @@ create policy inbox_household on storage.objects for all to authenticated
   using (bucket_id = 'inbox' and (storage.foldername(name))[1] = my_household()::text)
   with check (bucket_id = 'inbox' and (storage.foldername(name))[1] = my_household()::text);
 
+-- ---------------------------------------------------------------------
+-- Recepty ostatních rodin jako NÁVRHY
+-- Schválené recepty každé rodiny vidí ostatní rodiny v Návrzích (kromě „Jen pro nás“).
+-- Schválení = kopie do vlastních receptů, odmítnutí = už se nenabídne.
+-- ---------------------------------------------------------------------
+alter table recipes add column if not exists private boolean not null default false;  -- 🔒 jen pro naši rodinu
+
+create table if not exists recipe_dismissals (
+  household_id uuid not null default my_household() references households(id) on delete cascade,
+  recipe_id    uuid not null references recipes(id) on delete cascade,
+  created_at   timestamptz not null default now(),
+  primary key (household_id, recipe_id)
+);
+alter table recipe_dismissals enable row level security;
+grant select, insert, delete on recipe_dismissals to authenticated;
+drop policy if exists household_rw on recipe_dismissals;
+create policy household_rw on recipe_dismissals for all to authenticated
+  using (household_id = my_household()) with check (household_id = my_household());
+
+-- návrhy od ostatních rodin: jen originály (ne kopie a ne výchozí recepty), které ještě nemáme ani jsme neodmítli
+create or replace function inspiration()
+returns table (id uuid, title text, category text, cuisine text, fiber text, plant_count int, time_min int,
+               servings int, kid_notes text, ingredients jsonb, steps text, tags text[], source_url text,
+               source_author text, nutrition jsonb, family text, created_at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select r.id, r.title, r.category, r.cuisine, r.fiber, r.plant_count, r.time_min, r.servings, r.kid_notes,
+         r.ingredients, r.steps, r.tags, r.source_url, r.source_author, r.nutrition, h.name, r.created_at
+  from recipes r join households h on h.id = r.household_id
+  where r.status = 'approved' and not r.private
+    and r.household_id <> my_household()
+    and coalesce(r.source_type, '') <> 'seed'
+    and r.copied_from is null
+    and not exists (select 1 from recipe_dismissals d where d.household_id = my_household() and d.recipe_id = r.id)
+    and not exists (select 1 from recipes m where m.household_id = my_household()
+                    and (m.copied_from = r.id or m.id = r.copied_from or lower(trim(m.title)) = lower(trim(r.title))))
+  order by r.created_at desc
+  limit 300
+$$;
+
+create or replace function copy_recipe(p_id uuid) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare hh uuid := my_household(); new_id uuid;
+begin
+  if hh is null then raise exception 'Telefon není v žádné rodině'; end if;
+  select id into new_id from recipes where household_id = hh and copied_from = p_id;
+  if found then
+    update recipes set status = 'approved' where id = new_id and status <> 'approved';
+    return new_id;
+  end if;
+  insert into recipes (household_id, title, category, cuisine, servings, time_min, fiber, plant_count, kid_notes,
+                       ingredients, steps, tags, source_type, source_url, source_author, nutrition, status, copied_from)
+  select hh, r.title, r.category, r.cuisine, r.servings, r.time_min, r.fiber, r.plant_count, r.kid_notes,
+         r.ingredients, r.steps, r.tags, 'manual', r.source_url,
+         coalesce(r.source_author, 'rodina ' || h.name), r.nutrition, 'approved', r.id
+  from recipes r join households h on h.id = r.household_id
+  where r.id = p_id and r.status = 'approved' and not r.private and r.household_id <> hh
+  returning id into new_id;
+  if new_id is null then raise exception 'Recept už není k dispozici'; end if;
+  return new_id;
+end $$;
+
+create or replace function dismiss_recipe(p_id uuid) returns void
+language sql security definer set search_path = public as $$
+  insert into recipe_dismissals(household_id, recipe_id) values (my_household(), p_id) on conflict do nothing
+$$;
+revoke all on function dismiss_recipe(uuid) from public, anon;
+grant execute on function dismiss_recipe(uuid) to authenticated;
+grant execute on function inspiration(), copy_recipe(uuid) to authenticated;
+
 -- Výsledek: rodiny a jejich kódy pro připojení telefonů
 select name as rodina, invite_code as kod from households order by created_at;
