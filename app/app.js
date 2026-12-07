@@ -71,7 +71,6 @@ const DEFAULT_SETTINGS = {
   places: ['Domov'],
   default_mode: 'normal',
   breakfast_default: true,
-  baking_default: false,
   stock_up_default: true,
 };
 const NUTRI = [['kcal', 'Energie', 'kcal'], ['protein', 'Bílkoviny', 'g'], ['carbs', 'Sacharidy', 'g'], ['sugar', '· z toho cukry', 'g'],
@@ -441,7 +440,7 @@ function viewJidla() {
     `<button type="button" class="num ${ui.reqMeals === n ? 'on' : ''}" data-action="req-meals" data-n="${n}">${n}</button>`).join('');
 
   const st = state.settings;
-  ui.req ||= { mode: st.default_mode, breakfast: st.breakfast_default, baking: !!st.baking_default, stock_up: st.stock_up_default, stores: null };
+  ui.req ||= { mode: st.default_mode, breakfast: st.breakfast_default, stock_up: st.stock_up_default, stores: null };
   const rq = ui.req;
   const reqStores = rq.stores || st.stores;
   const modes = [['normal', '⚖️ Normální', 'nejlepší poměr cena / kvalita / živiny'], ['economy', '💰 Úsporný', 'co nejlevněji']]
@@ -479,10 +478,9 @@ function viewJidla() {
     <label class="lbl">Kde chceme nakoupit</label>
     <div class="chips wrap">${storeChips}</div>
     ${check('breakfast', 'Snídaně a svačiny', 'šunka, sýry, pečivo, mléko, vejce, jogurty, kapsičky, listový salát, ovoce…')}
-    ${check('baking', 'Pečení / moučník', 'jeden moučník nebo pečení navíc – zdravější varianta (celozrnná mouka, méně cukru, ovoce), suroviny přidá na seznam')}
     ${check('stock_up', 'Nabídnout zásoby', 'když je trvanlivá věc nebo drogerie tak levná, že se vyplatí koupit do zásoby')}
     <label class="lbl" for="rq-note">Přání / poznámka (nepovinné)</label>
-    <textarea id="rq-note" data-keep rows="2" placeholder="např. určitě svíčková, chuť na rizoto, máme doma 2 kg brambor…"></textarea>
+    <textarea id="rq-note" data-keep rows="2" placeholder="např. určitě svíčková, chci upéct ještě bábovku, máme doma 2 kg brambor…"></textarea>
     <button class="btn primary block" type="submit">Připravit seznam</button>
     <p class="small muted">Požadavek si vyzvedne notebook (Claude Code), projde letáky, ověří slevy a seznam se tu objeví.</p>
   </form>
@@ -1267,7 +1265,6 @@ function householdCard() {
     ${Object.entries(APPLIANCES).map(([k, l]) => box('appliances', k, esc(l), st.appliances.includes(k))).join('')}
     <div class="lbl">Výchozí volby nového seznamu</div>
     ${box('breakfast_default', '1', 'Přidávat snídaně a svačiny', st.breakfast_default)}
-    ${box('baking_default', '1', 'Přidávat pečení / moučník', st.baking_default)}
     ${box('stock_up_default', '1', 'Nabízet výhodné zásoby', st.stock_up_default)}
     ${box('economy', '1', 'Úsporný režim jako výchozí', st.default_mode === 'economy')}
     ${box('allow_added_sugar', '1', 'Nabízet i doslazované ovocné a dětské produkty (kapsičky, jogurty, přesnídávky)', st.allow_added_sugar)}
@@ -1533,7 +1530,6 @@ const forms = {
       meals: ui.reqMeals,
       mode: rq.mode || 'normal',
       breakfast: !!rq.breakfast,
-      baking: !!rq.baking,
       stock_up: !!rq.stock_up,
       stores,
       place: activePlace(),
@@ -1597,7 +1593,7 @@ const forms = {
       ...state.settings,
       address: f.querySelector('#hh-addr').value.trim() || null,
       stores: all('stores'), appliances: all('appliances'),
-      breakfast_default: on('breakfast_default'), baking_default: on('baking_default'), stock_up_default: on('stock_up_default'),
+      breakfast_default: on('breakfast_default'), stock_up_default: on('stock_up_default'),
       default_mode: on('economy') ? 'economy' : 'normal', allow_added_sugar: on('allow_added_sugar'),
     };
     if (!value.stores.length) return toast('Vyber aspoň jeden obchod');

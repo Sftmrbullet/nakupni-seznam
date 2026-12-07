@@ -51,7 +51,6 @@ node agent/db.mjs requests
 Požadavek z appky má `meals` (počet jídel), `shop_date` (kdy jedou nakupovat), `note` (přání, např. „chuť na rizoto“) a od v2 i:
 - `mode` – `normal` (šetřit, ale nejlepší poměr cena/kvalita/živiny/pestrost) nebo `economy` (co nejlevněji – viz krok 5),
 - `breakfast` – přidat **snídaně a svačiny** (viz krok 6),
-- `baking` – přidat **pečení / moučník** (viz krok 6 → Pečení),
 - `stock_up` – nabídnout **výhodné zásoby** trvanlivých věcí a drogerie (viz krok 6),
 - `stores` – obchody, kde tentokrát chtějí nakoupit (jen tam!). Když je `null`, ber `stores` z nastavení.
 - `place` – ve kterém domově budou vařit (`settings.places`, výchozí „Domov“). **Zásoby ber jen z tohoto místa**
@@ -263,15 +262,18 @@ Typicky kupují: šunka, sýry (plátkový, eidam, cottage/tvaroh), pečivo (cel
 listový salát, zelenina na svačinu (okurka, paprika, mrkev, cherry rajčata), ovoce, máslo, pomazánky, ovesné vločky.
 Odečti, co mají doma (`pantry`). I tady hledej akce a ověřuj slevy, stejně jako u jídel.
 
-### Pečení / moučník (`baking: true`; když chybí sloupec, poznámka „Přidat pečení / moučník“)
-Přidej **jeden moučník nebo pečení navíc** k počtu jídel (`meals` se tím nemění). Recepty mají `category: "moucnik"`
-(buchta, koláč, muffiny, bábovka, perník, ovesné sušenky, banánový chlebník, domácí pečivo…).
-- Vyber ze schválených `moucnik` receptů (stejné pravidlo „nevracet se“), nebo jeden navrhni a ulož jako `suggested`.
-- **Zdravější varianta**: celozrnná / špaldová mouka, ovesné vločky, ovoce a zelenina (jablka, banány, mrkev, dýně),
-  ořechy a semínka (pozor na alergie), cukru co nejméně – vhodné pro děti 1, 4, 6 let (roční dítě: bez ořechů vcelku, bez medu).
-- Využij, co je v akci a co mají doma (`pantry` – mouka, vejce, máslo bývají doma → `check_home`).
+### Pečení a moučníky (přání v `note`)
+Když v poznámce chtějí něco upéct („chci dělat ještě bábovku“, „na víkend buchty“, „nějaký moučník“), je to
+**navíc k počtu jídel** – `meals` (např. 5) zůstává pro hlavní jídla. Recepty na pečení mají `category: "moucnik"`.
+- Konkrétní přání (bábovka, perník…) ber přednostně ze schválených receptů rodiny; když ho nemají, najdi kvalitní recept,
+  ulož ho jako `approved` (výslovně ho chtěli) a suroviny nakup. Obecné přání („nějaký moučník“) → vyber ze schválených
+  `moucnik`, jinak jeden navrhni.
+- Preferuj **zdravější variantu**, pokud jde bez ztráty chuti: část celozrnné/špaldové mouky, ovoce, méně cukru; vhodné pro
+  děti (roční dítě: bez ořechů vcelku a bez medu). Konkrétní recept, který chtějí, ale neměň.
+- Využij akce a zásoby (mouka, vejce, máslo, cukr bývají doma → `check_home`).
 - V plánu ho dej do `meals` jako samostatnou položku s `"category": "moucnik"` a `why`; suroviny na seznam s
-  `for_recipes: ["<název moučníku>"]`. Do pravidel pestrosti a vlákniny pro hlavní jídla se nepočítá.
+  `for_recipes: ["<název>"]`. Do pravidel pestrosti a vlákniny hlavních jídel se nepočítá.
+- Starší požadavky můžou mít `baking: true` – ber to jako přání „nějaký moučník“.
 
 ### Přidaný cukr (`settings.allow_added_sugar`)
 Když je `false` (výchozí): u ovocných a dětských produktů (kapsičky, přesnídávky, jogurty, müsli, cereálie, džusy,
