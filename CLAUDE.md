@@ -36,6 +36,7 @@ nemíchej jejich data** (recepty, zásoby, nastavení ani rodinu jedné rodiny n
 | „zpracuj recepty“ | Jen krok 2 |
 | „najdi nové recepty“ | Jen krok 4 |
 | „projdi letáky“ | Jen krok 3 (a uložit ceny) |
+| „přelož recepty“ | Jen krok 2c pro všechny rodiny |
 
 Pokud uživatel řekne počet jídel přímo v chatu (ne přes appku), použij ho a požadavek v appce neřeš.
 Pokud počet jídel neznáš a není žádný požadavek z appky → **zeptej se** (typicky 3–5).
@@ -96,7 +97,7 @@ Zásoby zadávají hlasem v appce → názvy bývají ve 2. pádu („brambor“
 - `url` – odkaz (Instagram, web). **Instagram** otevři v Chromu (přihlášený uživatel) a přečti popisek/carousel, případně titulky videa. Web načti přes WebFetch.
 - `image` / `pdf` – stáhni `node agent/db.mjs download <file_path>` a přečti (Read tool umí obrázky i PDF).
 
-Z každého vytvoř recept ve formátu níže, **přepočítaný na 6 dospělých porcí**, a ulož
+Z každého vytvoř recept ve formátu níže, **česky, v metrických jednotkách (viz 2c) a přepočítaný na 6 dospělých porcí**, a ulož
 `node agent/db.mjs add-recipes agent/tmp/recept.json` se `status: "approved"` (co nahráli, je schválené).
 Pak `node agent/db.mjs inbox-status <inbox_id> done <recipe_id>`.
 Když to nejde přečíst: `inbox-status <id> error - "Důvod česky"` (uživatel to uvidí v appce).
@@ -143,6 +144,34 @@ např. rýže/těstoviny ×2,5–3, maso −25 %). Ulož hromadně `node agent/d
   rizota, těstoviny s omáčkou smíchané, polévky = jen `main`, `side: null`.
 - `portion_g` = dospělá porce (hotové jídlo); `salt` v gramech soli.
 - Při každém běhu doplň aspoň recepty, které jdou do plánu; zbytek postupně (max. ~10 na běh, ať to netrvá věčně).
+
+### 2c. Čeština a metrické jednotky
+**Každý recept v databázi musí být česky a v metrických jednotkách** – i když je zdroj anglický (Instagram, web, fotka).
+Přelož název, suroviny, postup, `kid_notes` i `tags`; `source_url` a `source_author` nech. Název přelož přirozeně
+(„Banana bread“ → „Banánový chlebíček“), ne doslovně.
+
+Převody (zaokrouhli na rozumná čísla, ať se dá vážit/měřit):
+| Původní | Česky |
+|---|---|
+| cup (tekutiny) | 240 ml |
+| cup mouky / cukru / třtinového cukru / másla | 125 g / 200 g / 220 g / 225 g |
+| cup rýže / ovesných vloček / strouhaného sýra / nasekaných ořechů | 185 g / 90 g / 100 g / 120 g |
+| stick of butter | 113 g másla |
+| tbsp / tsp | lžíce / lžička |
+| oz / lb | 28 g / 450 g (fl oz = 30 ml) |
+| pint / quart | 470 ml / 950 ml |
+| °F | °C: 350 → 180, 375 → 190, 400 → 200, 425 → 220, 450 → 230 |
+| inch, forma 9×13 in | 2,5 cm, forma cca 23×33 cm |
+
+Suroviny pojmenuj tak, jak se jmenují v českém obchodě: all-purpose flour = hladká mouka, bread flour = chlebová mouka,
+baking soda = jedlá soda, baking powder = prášek do pečiva, heavy cream = smetana ke šlehání 33 %, sour cream = zakysaná
+smetana, buttermilk = podmáslí, powdered sugar = moučkový cukr, brown sugar = třtinový cukr, scallions = jarní cibulka,
+cilantro = koriandr, zucchini = cuketa, eggplant = lilek, bell pepper = paprika, chickpeas = cizrna, ground beef = mleté
+hovězí, kosher salt = sůl; americké produkty bez českého ekvivalentu nahraď běžnou náhradou a napiš ji do `note`.
+
+**Už uložené recepty v jiném jazyce** (projdi `recipes all` u každé rodiny – `--hh`): přelož a převeď je a ulož přes
+`recipes-update` (`[{"id": "...", "title": "...", "ingredients": [...], "steps": "...", "kid_notes": "...", "tags": [...]}]`).
+Množství při překladu přepočítej, ale počet porcí neměň. Dělej to při každém běhu, max. ~10 receptů na běh.
 
 ## 3. Letáky a ověření slev
 
