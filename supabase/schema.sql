@@ -43,7 +43,7 @@ create table if not exists recipes (
   updated_at    timestamptz not null default now()
 );
 create index if not exists recipes_status_idx on recipes(status);
-create unique index if not exists recipes_source_url_uq on recipes(source_url) where source_url is not null;
+-- (unikátnost source_url platí v rámci rodiny – index recipes_hh_source_url_uq níže)
 
 -- ---------------------------------------------------------------------
 -- SCHRÁNKA – co jsme do appky nahráli (text, odkaz, foto, PDF)
