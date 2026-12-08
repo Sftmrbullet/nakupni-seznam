@@ -24,7 +24,7 @@ if (fs.existsSync(envFile)) {
 
 const URL_ = (process.env.SUPABASE_URL || '').replace(/\/$/, '');
 const KEY = process.env.SUPABASE_KEY || '';
-const INTERVAL_MIN = Number(process.env.WATCH_INTERVAL_MIN || 10);
+const INTERVAL_MIN = Number(process.env.WATCH_INTERVAL_MIN || 5);
 const CLAUDE_CMD = process.env.CLAUDE_CMD || 'claude';
 const CLAUDE_ARGS = (process.env.CLAUDE_ARGS || '-p --dangerously-skip-permissions').split(/\s+/).filter(Boolean);
 const once = process.argv.includes('--once');
