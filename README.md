@@ -78,7 +78,7 @@ Claude projde letáky (kupi.cz + weby obchodů), ověří slevy proti trhu a his
 recepty (i z Instagramu přes Chrome), sestaví jídelníček a seznam se objeví v telefonech.
 Text pro WhatsApp vypíše i do konzole.
 
-**Automaticky:** na notebooku nech běžet hlídač. Každých 5 minut se podívá, jestli v appce
+**Automaticky:** na notebooku nech běžet hlídač. Přes den (8–20 h) se každých 5 minut, v noci každých 30 minut podívá, jestli v appce
 nečeká požadavek nebo nový recept, a když ano, spustí Claude Code sám:
 ```bash
 node agent/watch.mjs

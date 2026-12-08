@@ -24,7 +24,22 @@ if (fs.existsSync(envFile)) {
 
 const URL_ = (process.env.SUPABASE_URL || '').replace(/\/$/, '');
 const KEY = process.env.SUPABASE_KEY || '';
-const INTERVAL_MIN = Number(process.env.WATCH_INTERVAL_MIN || 5);
+// přes den častěji, v noci méně (místní čas počítače)
+const DAY_MIN = Number(process.env.WATCH_DAY_MIN || 5);
+const NIGHT_MIN = Number(process.env.WATCH_NIGHT_MIN || 30);
+const DAY_FROM = Number(process.env.WATCH_DAY_FROM ?? 8);   // hodina, kdy začíná den
+const DAY_TO = Number(process.env.WATCH_DAY_TO ?? 20);      // hodina, kdy začíná noc
+
+// za kolik ms další kontrola: interval podle denní doby, ale nejpozději na přelomu den/noc
+export function nextDelay(now = new Date()) {
+  const h = now.getHours() + now.getMinutes() / 60;
+  const day = h >= DAY_FROM && h < DAY_TO;
+  const interval = (day ? DAY_MIN : NIGHT_MIN) * 60000;
+  const edge = new Date(now);
+  edge.setHours(day ? DAY_TO : DAY_FROM, 0, 0, 0);
+  if (edge <= now) edge.setDate(edge.getDate() + 1);
+  return Math.min(interval, edge - now + 1000);
+}
 const CLAUDE_CMD = process.env.CLAUDE_CMD || 'claude';
 const CLAUDE_ARGS = (process.env.CLAUDE_ARGS || '-p --dangerously-skip-permissions').split(/\s+/).filter(Boolean);
 const once = process.argv.includes('--once');
@@ -83,6 +98,7 @@ async function tick() {
 
 await tick();
 if (!once) {
-  log(`Hlídám každých ${INTERVAL_MIN} min (Ctrl+C ukončí).`);
-  setInterval(tick, INTERVAL_MIN * 60 * 1000);
+  log(`Hlídám: ${DAY_FROM}:00–${DAY_TO}:00 každých ${DAY_MIN} min, jinak každých ${NIGHT_MIN} min (Ctrl+C ukončí).`);
+  const loop = () => setTimeout(async () => { await tick(); loop(); }, nextDelay());
+  loop();
 }
